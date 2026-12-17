@@ -116,19 +116,32 @@ function tickKitchen() {
   const k=state.k, now=state.now;
   for(const item of [...k.fryer,...k.grill]) {
     if(!item || item.phase==='burnt' || now<item.end) continue;
-    if(item.phase==='first') item.phase='flip';
-    if(item.phase==='cooking') Object.assign(item,ready(item.food,item.end));
     if(!profile.cheats.noBurn&&now>=item.end+item.grace) {
       item.phase='burnt';
       lose('焦了，拖到垃圾桶');
+    } else if(item.phase==='first') {
+      item.phase='flip';
+      sound('turn');
+    } else if(item.phase==='cooking') {
+      Object.assign(item,ready(item.food,item.end));
+      sound('ready');
     }
   }
   for(const stock of Object.values(k.snacks)) {
     if(!stock.left && !stock.held && (effect.snack.auto||now>=stock.end)) stock.left=snackStock.capacity;
   }
-  if(k.blender?.phase==='auto'&&now>=k.blender.end) k.blender=ready('shake');
-  for(const item of k.coffee) if(item?.phase==='brew' && item.end<=now) item.phase='draw';
-  for(const item of k.drink) if(item?.phase==='auto' && item.end<=now) Object.assign(item,ready('milk'));
+  if(k.blender?.phase==='auto'&&now>=k.blender.end) {
+    k.blender=ready('shake');
+    sound('ready');
+  }
+  for(const item of k.coffee) if(item?.phase==='brew' && item.end<=now) {
+    item.phase='draw';
+    sound('ready');
+  }
+  for(const item of k.drink) if(item?.phase==='auto' && item.end<=now) {
+    Object.assign(item,ready('milk'));
+    sound('ready');
+  }
 }
 function itemAt(id) {
   const k=state.k, i=indexOfSlot(id);
@@ -163,6 +176,7 @@ function pressKitchen(g) {
   }
   if(id==='blender' && k.blender?.phase==='loaded') g.hold='shake';
   if(g.hold) {
+    sound(g.hold==='milk'?'pour':'blend');
     g.since=state.now;
     g.time=menu[g.hold].time*effect.drink.speed;
     g.limit=g.time+(g.hold==='milk'?recipes.milkWindow:effect.blender.window);
@@ -184,6 +198,7 @@ function strokeKitchen(g,p,e) {
       g.last=p;
       if(k.fridge.count>=recipes.spray) {
         k.fridge=null;
+        sound('fizz');
         message('噗！摇过头了，再拿一瓶');
       }
     }
@@ -215,16 +230,21 @@ function useKitchen(g,target) {
   if(tap && id==='drink-fill') {
     if(k.blender&&k.blender.phase!=='ready') return message('先完成奶昔');
     const empty=k.drink.indexOf(null);
-    if(empty>=0) k.drink[empty]={food:'milk',phase:'auto',end:state.now+menu.milk.time*effect.drink.speed};
+    if(empty>=0) {
+      sound('pour');
+      k.drink[empty]={food:'milk',phase:'auto',end:state.now+menu.milk.time*effect.drink.speed};
+    }
     return;
   }
   if(g.hold) {
     const elapsed=state.now-g.since;
     if(elapsed>g.limit) {
+      sound('oops');
       if(g.hold==='shake') k.blender=null;
       return message(g.hold==='milk'?'牛奶溢了，再接一次':'搅拌过头啦，重新加奶');
     }
     if(elapsed<g.time) return message('按住，变成绿色再松开');
+    sound('ready');
     if(g.hold==='milk') k.drink[i]=ready('milk');
     else k.blender=ready('shake');
     return;
@@ -236,7 +256,10 @@ function useKitchen(g,target) {
     return;
   }
   if(id.startsWith('coffee-cup')&&item?.phase==='draw') {
-    if(g.length>=recipes.pawLength) k.coffee[i]=ready('latte');
+    if(g.length>=recipes.pawLength) {
+      k.coffee[i]=ready('latte');
+      sound('ding');
+    }
     else if(item.ink.length>250) item.ink=[];
     else message('在杯面画个小爪印');
     return;
@@ -257,6 +280,7 @@ function useKitchen(g,target) {
   if(tap && id.startsWith('grill-slot')) {
     if(!item) return cook('grill',i,'skewer');
     if(item.phase==='flip') {
+      sound('flip');
       item.phase='cooking';
       item.start=state.now;
       item.end=state.now+item.duration;
@@ -264,12 +288,16 @@ function useKitchen(g,target) {
     return;
   }
   if(tap && id.startsWith('coffee-cup')&&!item) {
+    sound('pour');
     k.coffee[i]={food:'latte',phase:'brew',end:state.now+menu.latte.time*effect.drink.speed,ink:[]};
     return;
   }
   if(tap && id==='fridge') {
     if(!item) k.fridge={food:'orange',phase:'sealed',count:0,end:state.now+menu.orange.time*effect.drink.speed};
-    else if(item.count>=Math.ceil(recipes.shakes*effect.drink.speed) && state.now>=item.end) k.fridge=ready('orange');
+    else if(item.count>=Math.ceil(recipes.shakes*effect.drink.speed) && state.now>=item.end) {
+      sound('fizz');
+      k.fridge=ready('orange');
+    }
     else message('按住瓶子来回摇晃');
     return;
   }
@@ -286,6 +314,7 @@ function useKitchen(g,target) {
     for(let j=0;j<count;j++) k.fries.push(ready('fries',item.at));
   } else if(target==='blender' && item.food==='milk' && !k.blender) {
     if(k.drink.some(d=>d?.phase==='auto')) return message('先等羊奶接满');
+    if(effect.blender.auto) sound('blend');
     k.blender={food:'shake',phase:effect.blender.auto?'auto':'loaded',end:state.now+menu.shake.time*effect.drink.speed};
   } else if(target.startsWith('warmer-slot') && !itemAt(target)) {
     k.warmer[indexOfSlot(target)]={food:item.food,at:item.at,phase:'ready'};

@@ -31,7 +31,7 @@ function restoreBackup(confirmed=false) {
   if(confirmed!==true) { confirmAction('restore');return false; }
   const copy=localStorage.getItem(backupKey);
   if(!copy) return false;
-  profile=JSON.parse(copy);
+  profile=readProfile(JSON.parse(copy));
   state=profile.day;
   planDay(state.day);
   notice=null;
@@ -78,9 +78,17 @@ function confirmAction(id) {
   openPanel('confirm',reset?'重新开始吗？':'恢复第一次开挂前的进度？',`<p>${reset?'当前存档和作弊备份都会清除。':'将覆盖现在的金币、升级和营业进度。'}</p>
     <nav>${button('cancel-'+id,'取消','light')}${button('confirm-'+id,'确认'+(reset?'重置':'恢复'))}</nav>`);
 }
+function audioButton(key,paused=false) {
+  const name=key==='sound'?'音效':'音乐';
+  return button((paused?'pause-':'')+key,name+' · '+(profile[key]?'开':'关'),profile[key]?'':'light');
+}
+function pauseLinks() {
+  $('links').innerHTML=audioButton('music',true)+audioButton('sound',true)+button('home','回主界面','light');
+}
 function settings() {
   openPanel('settings','设置',`<div class="settings">
-    ${button('sound','音效 · '+(profile.sound?'开':'关'),profile.sound?'':'light')}
+    ${audioButton('music')}
+    ${audioButton('sound')}
     ${button('pen-mode','手写笔模式 · '+(profile.pen?'开':'关'),profile.pen?'':'light')}
     <p>手写笔模式下，轻轻移动笔尖就能拖起食物。<br>两种模式都支持笔压。</p>
     ${button('reset','重置存档','light')}</div>`);
@@ -106,11 +114,13 @@ function album(type='customers',page=0) {
 function extraAction(id) {
   if(id==='nuomi-home'&&mode==='ready') return pet();
   if(id==='settings') return settings();
-  if(id==='sound'||id==='pen-mode') {
-    const name=id==='sound'?'sound':'pen';
-    profile[name]=!profile[name];
+  const name=id.replace(/^pause-/,'');
+  if(name==='music'||name==='sound'||id==='pen-mode') {
+    const key=id==='pen-mode'?'pen':name;
+    profile[key]=!profile[key];
+    if(key==='sound'&&!profile.sound) cafeAudio.silence();
     save();
-    return settings();
+    return mode==='paused'?pauseLinks():settings();
   }
   if(id==='reset'||id==='restore') return confirmAction(id);
   if(id==='cancel-reset') return settings();
@@ -163,7 +173,7 @@ function publicState() {
     customers:state.seats.map((s,i)=>s?.order?{...s,seat:i}:null).filter(Boolean),
     seats:state.seats,devices,friesCount:k.fries.length,counterCoins:state.seats.map(s=>s?.payment||null),
     cheats:profile.cheats,unlocked:Object.keys(menu).filter(openFood),combo:state.combo,served:state.served,
-    settings:{sound:profile.sound,pen:profile.pen},wear:profile.wear,seen:profile.seen,cards:profile.cards,result:state.result});
+    settings:{music:profile.music,sound:profile.sound,pen:profile.pen},wear:profile.wear,seen:profile.seen,cards:profile.cards,result:state.result});
 }
 function exposeGame() {
   const debug={restoreBackup, setCheat:(name,on)=>Object.hasOwn(switches,name)&&cheat(name,on)};

@@ -10,7 +10,11 @@ const seatX = i => 261 + 147 * i;
 const hit = id => $('hits').querySelector(`[data-testid="${id}"]`);
 let state, mode = 'loading', notice, gesture, lastTime, savedSecond;
 function initialProfile() {
-  return {cheats:defaults(),pen:false,sound:true,foods:[], upgrades:{cream:1,bow:1,cap:1},wear:{theme:'cream',hat:'cap',clothes:'bow'},cards:[],draws:0, seed:Math.floor(Math.random()*4294967296), coins: 0, best: 0, seen: [], day: null };
+  return {cheats:defaults(),pen:false,music:true,sound:true,foods:[], upgrades:{cream:1,bow:1,cap:1},wear:{theme:'cream',hat:'cap',clothes:'bow'},cards:[],draws:0, seed:Math.floor(Math.random()*4294967296), coins: 0, best: 0, seen: [], day: null };
+}
+// 旧存档若已关音效，首次升级也保持安静。
+function readProfile(saved) {
+  return {...initialProfile(),...saved,music:saved.music??saved.sound??true};
 }
 let profile=initialProfile();
 
@@ -44,12 +48,13 @@ function panel(title, text, label, testId) {
   scene.classList.add('paused');
 }
 function resume() {
-  initAudio();
-  sound('ding');
+  cafeAudio.init();
   taps=[];
   dress();
   if(!state.time&&level.rules.name) message(level.rules.note,5);
   mode = 'playing';
+  cafeAudio.startMusic();
+  if(!state.now) sound('open');
   $('panel').hidden = true;
   scene.classList.remove('paused');
   lastTime = performance.now();
@@ -61,9 +66,10 @@ function pause() {
   if (mode !== 'playing') return;
   cancelGesture();
   mode = 'paused';
+  cafeAudio.silence();
   save();
   panel('休息一下', '顾客会等你回来，营业时间也暂停了。', '继续营业', 'resume');
-  $('links').innerHTML=button('home','回主界面','light');
+  pauseLinks();
 }
 function settle() {
   if (state.result || state.seats.some(s => s?.payment)) return;
@@ -76,10 +82,12 @@ function settle() {
   save();
   render();
   showResult();
+  sound('star'+stars);
 }
 function showResult() {
   dress(state.result.stars);
   mode = 'result';
+  cafeAudio.stopMusic();
   const { stars, reward, income } = state.result;
   panel(`第 ${state.day} 天打烊啦`,state.day===30?'糯米小吃店营业一个月啦':`最佳净收入 ${profile.best}`,'进入商店','settle-shop');
   $('stars').textContent = '★'.repeat(stars) + '☆'.repeat(3 - stars);
@@ -144,6 +152,7 @@ function priceOf(food) {
   return Math.round(menu[id].price*prices(id)+(id==='wrap'?parts.reduce((sum,v)=>sum+(v==='double'?economy.extraFish:menu[v].price*prices(v)),0):0));
 }
 function lose(text) {
+  sound('oops');
   const cost=Math.min(economy.mistakeCost,profile.coins);
   profile.coins-=cost;
   state.costs+=cost;
@@ -225,6 +234,7 @@ function update(seconds) {
     if (mode === 'playing') {
       cancelGesture();
       mode = 'closing';
+      cafeAudio.stopMusic();
       save();
     }
     settle();
@@ -245,6 +255,7 @@ function slice(pressure) {
   if (!state.portions || state.shaved >= 1) return;
   const k = equipment.knife;
   const amount = pressure == null ? k.normal : k.light + Math.max(0, Math.min(1, pressure)) * (k.maximum - k.light);
+  sound('chop');
   state.shaved = Math.min(1, state.shaved + amount);
   if (state.shaved >= 1 && --state.portions === 0) state.roastAt = state.now + equipment.fish.roast;
 }
@@ -255,24 +266,31 @@ function perform(g,target) {
   if(source==='pause'&&target===source) return pause();
   if(source==='nuomi'&&target===source) return pet();
   if(source==='flatbread' && onBoard && !b && state.bread) {
+    sound('place');
     k.boards[index]={fish:0,extra:[]};
     if(!--state.bread) state.breadAt=state.now+equipment.bread.refill;
   } else if(source==='salmon-tray'&&onBoard&&b&&!b.rolled&&b.fish<(level.day>=recipes.doubleDay?2:1)&&state.shaved>=1) {
+    sound('place');
     b.fish++;
     state.shaved=0;
   } else if(source.startsWith('sauce-')&&onBoard&&b?.fish&&!b.rolled) {
+    sound('sauce');
     b.sauce=source.slice(6);
   } else if(source.startsWith('topping-')&&onBoard&&b?.fish&&!b.rolled) {
     const id=source.slice(8);
     if(b.extra.includes(id)) b.extra.splice(b.extra.indexOf(id),1);
     else {
       if(id==='fries'&&!k.fries.shift()) return message('先炸一篮薯条');
+      sound('place');
       b.extra.push(id);
     }
-  } else if(source===target&&onBoard&&!moved&&b?.sauce) b.rolled=!b.rolled;
-  else if(source.startsWith('wrap-board')&&target==='wrap-bag'&&!k.bag) {
+  } else if(source===target&&onBoard&&!moved&&b?.sauce) {
+    sound('wrap');
+    b.rolled=!b.rolled;
+  } else if(source.startsWith('wrap-board')&&target==='wrap-bag'&&!k.bag) {
     const roll=k.boards[boardIndex(source)];
     if(!roll?.rolled) return message('先点饼皮卷起');
+    sound('wrap');
     k.bag=ready(['wrap',roll.sauce,...roll.extra,...(roll.fish===2?['double']:[])].join(':'));
     k.boards[boardIndex(source)]=null;
   } else if(source==='wrap-bag'&&k.bag&&onBoard&&!b) {
@@ -501,6 +519,7 @@ function up(e) {
   save();
 }
 function suspend() {
+  if(mode!=='playing') cafeAudio.silence();
   activePens.clear();
   cancelGesture();
   pause();
@@ -525,7 +544,7 @@ function listen() {
 async function init() {
   try {
     const previous=JSON.parse(localStorage.getItem(key));
-    if(previous?.day?.day) Object.assign(profile,previous);
+    if(previous?.day?.day) profile=readProfile(previous);
   } catch { $('warning').hidden=false; }
   const seed=new URLSearchParams(location.search).get('seed');
   if(seed!==null) profile.seed=Number(seed);

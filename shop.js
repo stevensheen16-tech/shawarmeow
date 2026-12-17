@@ -52,6 +52,7 @@ const button=(id,text,cls='',disabled=false)=>`<button type="button" data-testid
 const illustration=(content,box='-70 -70 140 140')=>`<svg viewBox="${box}" stroke="#663624" stroke-linecap="round" stroke-linejoin="round" stroke-width="3">${content}</svg>`;
 const pager=(page,pages)=>pages>1?`<nav>${button('prev','上一页','light',page===0)}<b>${page+1} / ${pages}</b>${button('next','下一页','light',page+1>=pages)}</nav>`:'';
 function openPanel(type,title,html) {
+  cafeAudio.stopMusic();
   mode=type;
   scene.classList.add('paused');
   $('panel').hidden=false;
@@ -92,6 +93,7 @@ function buy(id) {
     if(!profile.cheats.infiniteCoins) profile.coins-=cost;
     profile.upgrades[id]=rank(id)+1;
   }
+  sound('upgrade');
   if(u.slot) profile.wear[u.slot]=id;
   retrofit();
   save();
@@ -99,6 +101,7 @@ function buy(id) {
 }
 function home() {
   if(state.result) return showResult();
+  cafeAudio.stopMusic();
   mode='ready';
   dress();
   taps=[];

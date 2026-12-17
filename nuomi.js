@@ -31,7 +31,7 @@ function dress(stars=0) {
   draw('nuomi-mouth',stars===1?'<path d="M-8 31Q0 23 8 31" fill="none"/><ellipse cy="21" rx="5" ry="3" fill="pink"/>':
     expression.mouth+(stars>=2?'<path d="M-6 30Q0 43 7 30Z" fill="#ff8495"/>':''));
 }
-let lastPet=0, taps=[], audioContext;
+let lastPet=0, taps=[];
 function idleCat() {
   const rest=(state.now-lastPet)%26;
   draw('counterCat',rest>20&&state.chefUntil<=state.now?belly:use('nuomi'));
@@ -51,38 +51,4 @@ function pet() {
       cheatPanel();
     }
   } else message('喵～ 今天也辛苦啦！');
-}
-function initAudio() {
-  if(!profile.sound) return;
-  const Audio=window.AudioContext||window.webkitAudioContext;
-  if(!Audio) return;
-  audioContext ||= new Audio();
-  if(audioContext.state==='suspended') audioContext.resume().catch(()=>{});
-}
-function sound(kind) {
-  if(!profile.sound || !audioContext) return;
-  const ctx=audioContext, now=ctx.currentTime;
-  const tones={meow:[500,910,390,.43],coin:[750,1180,1500,.19],ding:[890,1250,1280,.14],fry:[0,0,0,.38]};
-  const [a,b,c,d]=tones[kind];
-  const gain=ctx.createGain();
-  gain.gain.setValueAtTime(.001,now);
-  gain.gain.exponentialRampToValueAtTime(.085,now+.018);
-  gain.gain.exponentialRampToValueAtTime(.001,now+d);
-  let source;
-  if(kind==='fry') {
-    source=ctx.createBufferSource();
-    const buffer=ctx.createBuffer(1,Math.floor(ctx.sampleRate*d),ctx.sampleRate);
-    const samples=buffer.getChannelData(0);
-    for(let i=0;i<samples.length;i++) samples[i]=Math.random()-.5;
-    source.buffer=buffer;
-  } else {
-    source=ctx.createOscillator();
-    source.type=kind==='meow'?'triangle':'sine';
-    source.frequency.setValueAtTime(a,now);
-    source.frequency.exponentialRampToValueAtTime(b,now+d*.35);
-    source.frequency.exponentialRampToValueAtTime(c,now+d);
-  }
-  source.connect(gain).connect(ctx.destination);
-  source.start(now);
-  source.stop(now+d);
 }
