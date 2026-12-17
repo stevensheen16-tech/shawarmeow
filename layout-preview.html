@@ -182,17 +182,54 @@ aside{display:none}
  <use xlink:href="#ears"/><use xlink:href="#face"/>
  <g fill="#ffdb7c" stroke="none"><circle cx="-25" cy="-8" r="12"/><circle cx="25" cy="-8" r="12"/></g><use xlink:href="#eyes"/>
 </g>
-<g id="iris">
- <ellipse rx="10" ry="13" fill="#67cbfa"/><ellipse cy="-3" rx="7" ry="9" fill="#363052" stroke="none"/>
- <path d="M-5 6Q0 13 5 6" stroke="#acf6ff" fill="none"/><circle cx="-4" cy="-6" r="4" fill="white" stroke="none"/>
+<!-- 糯米：趴姿、五官与装扮可分别替换 -->
+<g id="nuomi-eye">
+ <circle r="10.8" fill="#829cac" stroke="#503c37" stroke-width="2.8"/>
+ <path d="M-7 4Q0 13 7 4" fill="none" stroke="#bdd4de" stroke-width="3"/>
+ <circle cy="-1" r="6.8" fill="#352b31" stroke="none"/>
+ <circle cx="-3" cy="-5" r="3.3" fill="white" stroke="none"/>
+ <circle cx="4" cy="3" r="1.5" fill="white" stroke="none"/>
+</g>
+<g id="nuomi-ear">
+ <path d="M-54 2Q-63-16-55-48Q-40-46-19-25Z" fill="#ae9784"/>
+ <path d="M-51-39L-30-22L-51-8Z" fill="#ffe3d4" stroke="none"/>
+ <path d="M-52-41L-58-53M-50-41L-51-51M-50-11L-53-26L-45-19L-45-25" fill="none" stroke="#fff3df" stroke-width="2.6"/>
+</g>
+<g id="nuomi-paw" fill="#fffdf6">
+ <path d="M-55 45Q-63 51-64 68C-65 83-29 83-29 70L-26 54"/>
+ <path d="M-54 77q-2-4 1-8M-43 78q-2-5 1-8" stroke="#bc9d89" stroke-width="2"/>
 </g>
 <g id="nuomi">
- <path d="M-46 42Q-62 73-39 65L-43 76Q-25 82-13 73L-4 84L5 76Q17 85 25 76Q56 80 47 49" fill="#fffaf1"/>
- <path d="M-58-16Q-65-43-56-60L-22-45Q0-51 22-45L56-60Q65-43 58-16L66-8L62-3L72 7L61 11L67 20L54 22L57 29L39 29L41 37L26 35L20 44L7 39L0 47L-8 40L-22 44L-26 36L-41 37L-38 29L-57 29L-54 22L-67 20L-61 11L-72 7L-62-3L-66-8Z" fill="#fffdf8"/>
- <use xlink:href="#ears"/><use xlink:href="#face"/>
- <use xlink:href="#iris" x="-24" y="-7"/><use xlink:href="#iris" x="24" y="-7"/>
- <use xlink:href="#cap" transform="translate(0 2) rotate(-7)"/>
- <use xlink:href="#bow" color="#ff7d91" y="52"/><use xlink:href="#feet" y="9" color="white"/>
+ <g id="nuomi-body">
+  <ellipse cy="67" rx="68" ry="13" fill="#8a402d" opacity=".28" stroke="none"/>
+  <path d="M-67 54Q-70 7-22 8C-4-13 49-31 65 0Q77 20 68 49Q60 73 0 68Q-60 75-67 54Z" fill="#e7dcd1"/>
+  <path d="M61 1Q79 18 65 43L56 39L61 33L55 33" fill="#cdbbaa" stroke="none"/>
+  <path d="M-57 19Q-75 32-63 45L-69 50L-53 56Q-49 69-31 64L-25 71L-16 68Q-11 75-1 73L3 78L17 69L25 72L33 66Q50 70 55 58L67 55L62 47Q75 35 54 18" fill="#fffdf7"/>
+  <path d="M-50 33L-42 49L-36 44Q-32 58-18 58M51 31L42 49L34 44Q31 56 18 58" fill="none" stroke="#e8d4be"/>
+  <use xlink:href="#nuomi-paw"/><use xlink:href="#nuomi-paw" transform="scale(-1 1)"/>
+ </g>
+ <g transform="translate(-6 7) rotate(-4) scale(.89 .88)">
+ <g id="nuomi-face">
+  <use xlink:href="#nuomi-ear"/><use xlink:href="#nuomi-ear" transform="scale(-1 1)"/>
+  <path d="M-53-7Q-38-30-6-29Q35-33 53-7L57 9L62 15L57 17L63 24L54 27Q50 39 33 39L35 43L21 42Q2 53-21 43L-35 45L-33 40Q-52 39-54 27L-63 24L-57 17L-62 15L-57 9Z" fill="#fffdf8"/>
+  <g stroke="none">
+   <path d="M-54 12C-56-16-25-29 0-28Q55-28 54 14L47 11L53 22L45 20Q28 35 10 16L0-7L-10 16Q-27 35-45 20L-53 22L-47 11Z" fill="#c6ac94"/>
+   <path d="M-49 6L-41 1Q-24-13-9 4L-13 17Q-30 27-45 12L-34 14ZM49 6L41 1Q24-13 9 4L13 17Q30 27 45 12L34 14Z" fill="#957964"/>
+   <path d="M-5-26Q0 7 5-26M-19-24Q-17-9-8-6L-12-26M19-24Q17-9 8-6L12-26M-36-11L-17-5L-28-17M36-11L17-5L28-17" fill="#695449"/>
+   <path d="M0-7Q-7 14-25 24Q0 48 25 24Q7 14 0-7" fill="#fffdf8"/>
+  </g>
+  <path d="M-17 22Q-51 11-69 16M-17 25Q-49 21-69 30M-17 28Q-43 28-61 41M17 22Q51 11 69 16M17 25Q49 21 69 30M17 28Q43 28 61 41" fill="none" stroke="white" stroke-width="2"/>
+ </g>
+ <g id="nuomi-eyes">
+  <use xlink:href="#nuomi-eye" x="-23" y="7"/><use xlink:href="#nuomi-eye" x="23" y="7"/>
+ </g>
+ <g id="nuomi-mouth" stroke-width="2.4">
+  <path d="M-10 27Q-6 33 0 26Q6 33 10 27M0 26V22" fill="none"/>
+  <path d="M-5 19Q0 16 5 19Q5 22 0 24Q-5 22-5 19Z" fill="#ff9a9b" stroke="#a4544d" stroke-width="1.6"/>
+ </g>
+ <g id="nuomi-hat"><use xlink:href="#cap" transform="translate(-4 13) rotate(-8) scale(.90)"/></g>
+ </g>
+ <g id="nuomi-clothes"><use xlink:href="#bow" color="#ff8495" transform="translate(-2 57) scale(.75)"/></g>
 </g>
 <g id="helper">
  <path d="M-48 59L-41 29L-22 25L0 48L22 25L41 29L48 59" fill="#ff7760"/>
