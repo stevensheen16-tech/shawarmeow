@@ -309,3 +309,8 @@ document.getElementById('art').innerHTML = `
   <ellipse rx="46" ry="32" fill="none" stroke="#ee9764" stroke-width="2"/>
  </g>
 `;
+document.getElementById('art').insertAdjacentHTML('beforeend', `
+<g id="blindBox"><path d="M-27-20L-12-35H26L29 20L15 32H-27Z" fill="#f4b555"/>
+<path d="M-27-20H15V32H-27Z" fill="url(#violet)"/><text x="-6" y="19" style="font:bold 36px Georgia;fill:white">?</text></g>
+<g id="doubleFish"><use href="#slices" transform="scale(.42)"/><text y="9" style="font-size:25px;stroke:white;stroke-width:4;paint-order:stroke">×2</text></g>
+`);

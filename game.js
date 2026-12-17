@@ -2,19 +2,19 @@
 
 const $ = id => document.getElementById(id);
 const scene = $('scene');
-const level = levels[0];
+let level;
 const key = 'shawarmeow.save.v1';
 const use = (name, x = 0, y = 0, scale = 1) =>
   `<use href="#${name}" transform="translate(${x} ${y}) scale(${scale})"/>`;
 const seatX = i => 261 + 147 * i;
 const hit = id => $('hits').querySelector(`[data-testid="${id}"]`);
 let state, mode = 'loading', notice, gesture, lastTime, savedSecond;
-let profile = { coins: 0, best: 0, seen: [], day: null };
+let profile = { seed:Math.floor(Math.random()*4294967296), coins: 0, best: 0, seen: [], day: null };
 
 function newDay() {
   return {
     day: level.day, time: 0, next: 0, seats: Array(level.seats).fill(null),
-    board: null, bag: null, portions: equipment.fish.capacity, shaved: 0, roastAt: 0,
+    k:freshKitchen(), now:0, portions: equipment.fish.capacity, shaved: 0, roastAt: 0,
     bread: equipment.bread.capacity, breadAt: 0, sales: 0, tips: 0, costs: 0,
     combo: 0, bestCombo: 0, served: 0, errors: 0, missed: 0, result: null
   };
@@ -37,7 +37,9 @@ function panel(title, text, label, testId) {
 }
 function resume() {
   if (mode === 'result') {
+    planDay(state.day+1);
     state = newDay();
+    stationSetup();
     notice = null;
     $('stars').textContent = $('score').textContent = '';
   }
@@ -78,12 +80,12 @@ function showResult() {
     ['今日净收入', income], ['星级奖励', '+' + reward], ['金币余额', profile.coins]
   ];
   $('score').innerHTML = rows.map(([k, v]) => `<span>${k}</span><strong>${v}</strong>`).join('');
-  panel('第 1 天打烊啦', `最佳净收入 ${profile.best} · 再玩一次会保留金币`, '再玩第 1 天', 'replay');
+  panel(`第 ${state.day} 天打烊啦`, `最佳净收入 ${profile.best}`, '下一天', 'next-day');
   $('panel').dataset.testid = 'settlement';
 }
 
 function message(text, seconds = 2, title = '糯米的小提示') {
-  notice = { text, title, until: state.time + seconds };
+  notice = { text, title, until: state.now + seconds };
 }
 function arrivals() {
   while (state.next < level.arrivals.length) {
@@ -98,7 +100,7 @@ function arrivals() {
     };
     if (!profile.seen.includes(item.cat)) {
       profile.seen.push(item.cat);
-      state.seats[i].intro = state.time + 2.4;
+      state.seats[i].intro = state.now + recipes.intro;
     }
   }
 }
@@ -128,46 +130,57 @@ function collect(i) {
   animateCoin(i);
   if (state.time >= level.duration) settle();
 }
-function priceOf(order) {
-  return order.split(':').reduce((sum, ingredient) => sum + menu[ingredient].price, 0);
+function priceOf(food) {
+  const [id,...parts]=clean(food).split(':');
+  return menu[id].price+(id==='wrap'?parts.reduce((sum,v)=>sum+(v==='double'?economy.extraFish:menu[v].price),0):0);
 }
-function deliver(i, food) {
-  const s = state.seats[i];
-  if (!s || s.payment || s.leaving || s.departAt) return;
-  const n = s.order.findIndex((item, index) => item === food && !s.done.includes(index));
-  if (n < 0) {
-    const cost = Math.min(economy.mistakeCost, profile.coins);
-    profile.coins -= cost;
-    state.costs += cost;
-    state.errors++;
-    state.combo = 0;
-    message(`这份不对，再看看气泡${cost ? '  −' + cost : ''}`);
-    return;
+function lose(text) {
+  const cost=Math.min(economy.mistakeCost,profile.coins);
+  profile.coins-=cost;
+  state.costs+=cost;
+  state.errors++;
+  state.combo=0;
+  message(text+(cost?' −'+cost:''));
+}
+function deliver(i,food,temp='hot') {
+  const s=state.seats[i];
+  if (!s?.order || s.leaving || s.departAt) return false;
+  const n=s.order.findIndex((v,j)=>match(v)===match(food)&&!s.done.includes(j));
+  if(n<0) {
+    s.wrong=true;
+    lose('这份不对，再看看气泡');
+    return false;
   }
-  if (food.startsWith('wrap')) state.bag = null;
+  if(temp==='cold') s.cold=true;
+  if(temp==='warm') s.warm=true;
+  if(food.includes(':powder')) s.roll=true;
   s.done.push(n);
-  if (s.done.length < s.order.length) return;
-  state.served++;
-  state.combo++;
-  state.bestCombo = Math.max(state.bestCombo, state.combo);
-  const price = s.order.reduce((sum, item) => sum + priceOf(item), 0);
-  const patience = (s.deadline - state.time) / customers[s.cat].patience;
-  const bonus = Math.min(economy.comboLimit, 1 + Math.max(0, state.combo - economy.comboFrom + 1) * economy.comboStep);
-  s.bill = { price, tip: patience >= .5 ? Math.ceil(price * patience * economy.tipRate * bonus) : 0 };
-  s.departAt = state.time + .65;
-  message(state.combo >= economy.comboFrom ? `${state.combo} 连击！点金币收钱` : '做好啦！记得点金币', 1.5);
+  if(s.done.length<s.order.length) return true;
+  if(!s.cold) { state.served++; state.combo++; }
+  else state.combo=0;
+  state.bestCombo=Math.max(state.bestCombo,state.combo);
+  const price=s.order.reduce((sum,v)=>sum+priceOf(v),0);
+  const patience=(s.deadline-state.time)/customers[s.cat].patience;
+  const bonus=Math.min(economy.comboLimit,1+Math.max(0,state.combo-economy.comboFrom+1)*economy.comboStep);
+  const factor=(s.roll?2:1)*(s.warm?.5:1);
+  s.bill={price, tip:!s.cold && patience>=.5?Math.ceil(price*patience*economy.tipRate*bonus*factor):0};
+  s.departAt=state.now+(s.roll?1.5:.75);
+  message(s.cold?'菜凉了，客人不太满意':state.combo>=economy.comboFrom?`${state.combo} 连击！点金币收钱`:'做好啦！记得点金币',1.5);
+  return true;
 }
 
 function update(seconds) {
+  state.now+=seconds;
+  tickKitchen();
   state.time = Math.min(level.duration, state.time + seconds);
   const now = state.time;
   const closing = now >= level.duration;
-  if (!state.portions && now >= state.roastAt) state.portions = equipment.fish.capacity;
-  if (!state.bread && now >= state.breadAt) state.bread = equipment.bread.capacity;
+  if (!state.portions && state.now >= state.roastAt) state.portions = equipment.fish.capacity;
+  if (!state.bread && state.now >= state.breadAt) state.bread = equipment.bread.capacity;
   state.seats.forEach((s, i) => {
     if (!s || s.payment) return;
     if (s.bill) {
-      if (closing || now >= s.departAt) state.seats[i] = { payment: s.bill };
+      if (closing || state.now >= s.departAt) state.seats[i] = { payment: s.bill };
     } else if (closing || (s.leaving && now >= s.leaving)) {
       state.seats[i] = null;
     } else if (now >= s.deadline && !s.leaving) {
@@ -201,49 +214,59 @@ function slice(pressure) {
   const k = equipment.knife;
   const amount = pressure == null ? k.normal : k.light + Math.max(0, Math.min(1, pressure)) * (k.maximum - k.light);
   state.shaved = Math.min(1, state.shaved + amount);
-  if (state.shaved >= 1 && --state.portions === 0) state.roastAt = state.time + equipment.fish.roast;
+  if (state.shaved >= 1 && --state.portions === 0) state.roastAt = state.now + equipment.fish.roast;
 }
-function perform(source, target, moved) {
-  const board = state.board;
-  const onBoard = target === 'wrap-board';
-  if (source === 'pause' && target === source) return pause();
-  if (source === 'nuomi' && target === source) return message('喵～ 今天也辛苦啦！');
-  if (source === 'flatbread' && onBoard && state.bag) {
-    message('先交出纸袋里的卷，或拖回砧板');
-  } else if (source === 'flatbread' && onBoard && !board && state.bread) {
-    state.board = { fish: false, sauce: null, rolled: false };
-    if (!--state.bread) state.breadAt = state.time + equipment.bread.refill;
-  } else if (source === 'salmon-tray' && onBoard && board && !board.fish && state.shaved >= 1) {
-    board.fish = true;
-    state.shaved = 0;
-  } else if (source.startsWith('sauce-') && onBoard && board?.fish && !board.rolled) {
-    board.sauce = source.slice(6);
-  } else if (source === 'wrap-board' && onBoard && !moved && board?.sauce) {
-    board.rolled = !board.rolled;
-  } else if (source === 'wrap-board' && target === 'wrap-bag' && board?.rolled && !state.bag) {
-    state.bag = 'wrap:' + board.sauce;
-    state.board = null;
-  } else if (source === 'wrap-bag' && state.bag && onBoard && !board) {
-    state.board = { fish: true, sauce: state.bag.split(':')[1], rolled: false };
-    state.bag = null;
-  } else if (target.startsWith('customer-')) {
-    const food = source === 'snack-fish' ? 'cookie' : source === 'wrap-bag' ? state.bag : null;
-    if (food) deliver(Number(target.slice(9)), food);
-    else if (source === 'wrap-board') message('先把鱼鱼卷拖进纸袋');
-  }
+function perform(g,target) {
+  const {source,moved}=g;
+  const k=state.k, onBoard=target.startsWith('wrap-board');
+  const index=boardIndex(target), b=k.boards[index];
+  if(source==='pause'&&target===source) return pause();
+  if(source==='nuomi'&&target===source) return message('喵～ 今天也辛苦啦！');
+  if(source==='flatbread' && onBoard && !b && state.bread) {
+    k.boards[index]={fish:0,extra:[]};
+    if(!--state.bread) state.breadAt=state.now+equipment.bread.refill;
+  } else if(source==='salmon-tray'&&onBoard&&b&&!b.rolled&&b.fish<(level.day>=recipes.doubleDay?2:1)&&state.shaved>=1) {
+    b.fish++;
+    state.shaved=0;
+  } else if(source.startsWith('sauce-')&&onBoard&&b?.fish&&!b.rolled) {
+    b.sauce=source.slice(6);
+  } else if(source.startsWith('topping-')&&onBoard&&b?.fish&&!b.rolled) {
+    const id=source.slice(8);
+    if(b.extra.includes(id)) b.extra.splice(b.extra.indexOf(id),1);
+    else {
+      if(id==='fries'&&!k.fries.shift()) return message('先炸一篮薯条');
+      b.extra.push(id);
+    }
+  } else if(source===target&&onBoard&&!moved&&b?.sauce) b.rolled=!b.rolled;
+  else if(source.startsWith('wrap-board')&&target==='wrap-bag'&&!k.bag) {
+    const roll=k.boards[boardIndex(source)];
+    if(!roll?.rolled) return message('先点饼皮卷起');
+    k.bag=ready(['wrap',roll.sauce,...roll.extra,...(roll.fish===2?['double']:[])].join(':'));
+    k.boards[boardIndex(source)]=null;
+  } else if(source==='wrap-bag'&&k.bag&&onBoard&&!b) {
+    const [,sauce,...extra]=k.bag.food.split(':');
+    k.boards[index]={fish:extra.includes('double')?2:1,sauce,extra:extra.filter(x=>x!=='double')};
+    k.bag=null;
+  } else useKitchen(g,target);
 }
 
-// 图标顺序与 order 一致，交付完成后短暂保留对勾。
 function orderIcons(s) {
-  return s.order.map((food, i) => {
-    const [dish, sauce] = food.split(':');
-    const x = (i - (s.order.length - 1) / 2) * 57;
-    const scale = s.order.length === 1 ? 1 : .62;
-    return `<g transform="translate(${x} -10) scale(${scale})">
-      ${use(menu[dish].icon, sauce ? -21 : 0, 1, sauce ? .57 : .75)}
-      ${sauce ? use(menu[sauce].icon, 22, 0, .77) : ''}
-      ${s.done.includes(i) ? '<path d="M-17 0L-4 14L21-16" stroke="white" stroke-width="13" fill="none"/><path d="M-17 0L-4 14L21-16" stroke="#44803e" stroke-width="8" fill="none"/>' : ''}
-    </g>`;
+  const hasWrap=dishOf(s.order[0])==='wrap';
+  return s.order.map((food,i)=>{
+    const main=i===0&&hasWrap;
+    const row=hasWrap?Number(i>0):Math.floor(i/2);
+    const count=main?1:hasWrap?s.order.length-1:Math.min(2,s.order.length-2*row);
+    const col=hasWrap?Math.max(0,i-1):i%2;
+    const x=(col-(count-1)/2)*Math.min(55,124/count);
+    const tall=s.order.length<=(hasWrap?1:2);
+    const y=tall?-5:row?12:-22;
+    const parts=main?food.split(':'):[food];
+    const w=Math.min(125/parts.length,tall?49:34);
+    const contents=parts.map((id,j)=>{
+      const dx=(j-(parts.length-1)/2)*w;
+      return icon(id.replace('!',''),dx,0,w)+(id.startsWith('!')?`<path d="M${dx-12} 13l24-26" stroke="#da1928" stroke-width="5"/>`:'');
+    }).join('');
+    return `<g transform="translate(${x} ${y})">${contents}${s.done.includes(i)?'<path d="M-12 0L-3 9L14-10" stroke="white" stroke-width="10" fill="none"/><path d="M-12 0L-3 9L14-10" stroke="#327b38" stroke-width="6" fill="none"/>':''}</g>`;
   }).join('');
 }
 function introCard(id) {
@@ -255,7 +278,7 @@ function renderSeats() {
   state.seats.forEach((s, i) => {
     const visitor = $('visitor' + i);
     const plate = $('plate' + i);
-    const signature = JSON.stringify([s?.id, s?.intro > state.time, s?.done, s?.leaving, s?.payment]);
+    const signature = JSON.stringify([s?.id, s?.intro > state.now, s?.done, s?.leaving, s?.payment]);
     if (visitor.dataset.signature !== signature) {
       const animate = s?.id != null && visitor.dataset.customer !== String(s.id);
       visitor.dataset.signature = signature;
@@ -269,9 +292,9 @@ function renderSeats() {
       } else if (s) {
         visitor.innerHTML = `<g class="${s.leaving ? 'angry' : animate ? 'enter' : ''}">
           <g transform="translate(0 119)" data-testid="order-${i}">
-            ${use('order')}${s.intro > state.time ? introCard(s.cat) : orderIcons(s)}
-            <rect id="patience${i}" x="-38" y="20" height="6" rx="3" stroke="none"/>
-          </g>${use(s.cat, 0, 233)}
+            <rect x="-68" y="-43" width="136" height="86" rx="21" fill="#fffcf1"/>${s.intro > state.now ? introCard(s.cat) : orderIcons(s)}
+            <rect id="patience${i}" x="-38" y="32" height="6" rx="3" stroke="none"/>
+          </g><g class="${s.roll?'rolling':''}">${use(s.cat,0,233)}</g>
           ${s.leaving ? '<path d="M-34 210l18 9m32 0 18-9" stroke="#b43225" stroke-width="5"/>' : ''}
         </g>`;
         plate.innerHTML += `<use href="#feet" y="236" color="${customers[s.cat].paws}"/>`;
@@ -292,21 +315,22 @@ function guide() {
   if (i < 0) return ['准备好啦，等下一位客人'];
   const s = state.seats[i];
   const food = s.order.find((_, n) => !s.done.includes(n));
-  if (food === 'cookie') return ['把小鱼饼干拖给' + customers[s.cat].name, 'snack-fish'];
-  if (state.bag) {
-    const j = state.seats.findIndex(v => v?.order?.includes(state.bag) && !v.bill && !v.leaving);
-    return [j < 0 ? '拖回砧板，重新选酱' : '把打包好的卷拖给' + customers[state.seats[j].cat].name, 'wrap-bag'];
+  if(dishOf(food)!=='wrap') return kitchenHint(food);
+  const k=state.k;
+  if(k.bag) return [match(k.bag.food)===match(food)?'把纸袋拖给'+customers[s.cat].name:'拖回砧板修改或暂存保温台','wrap-bag'];
+  const [,sauce,...parts]=clean(food).split(':');
+  const board=k.boards[0];
+  if(!board) return state.bread?['把饼皮拖到砧板上','flatbread']:['饼皮补货中…'];
+  if(board.rolled) return ['把卷好的饼拖进纸袋','wrap-bag'];
+  if(!board.fish || (parts.includes('double')&&board.fish<2)) {
+    if(state.shaved>=1) return ['把盘里的鱼肉拖到饼皮上','salmon-tray'];
+    return [state.portions?state.shaved?'再往下划，削满一份':'在左边鱼柱上往下划':'等鱼烤好再削','fish-spit'];
   }
-  const sauce = food.split(':')[1];
-  if (!state.board) return state.bread ? ['把饼皮拖到砧板上', 'flatbread'] : ['饼皮补货中…'];
-  if (!state.board.fish) {
-    if (state.shaved >= 1) return ['把盘里的鱼肉拖到饼皮上', 'salmon-tray'];
-    if (!state.portions) return ['等鱼烤好再削'];
-    return [state.shaved ? '再往下划，削满一份' : '在左边鱼柱上往下划', 'fish-spit'];
-  }
-  if (state.board.rolled) return ['把卷好的饼拖进纸袋', 'wrap-bag'];
-  if (state.board.sauce !== sauce) return ['把' + menu[sauce].name + '的酱拖到饼上', 'sauce-' + sauce];
-  return ['点一下饼，把它卷起来', 'wrap-board'];
+  if(board.sauce!==sauce) return ['把'+menu[sauce].name+'的酱拖到饼上','sauce-'+sauce];
+  const missing=parts.find(p=>p!=='double'&&!board.extra.includes(p));
+  if(missing==='fries'&&!k.fries.length) return kitchenHint('fries');
+  if(missing) return ['把'+menu[missing].name+'拖到饼上','topping-'+missing];
+  return ['点一下饼，把它卷起来',units.board===2?'wrap-board-left':'wrap-board'];
 }
 function draw(id, html) {
   const node = $(id);
@@ -316,37 +340,29 @@ function draw(id, html) {
   }
 }
 function render() {
+  $('dayLabel').textContent=`第 ${state.day} 天`;
   const left = Math.ceil(level.duration - state.time);
   $('clock').textContent = [Math.floor(left / 60), left % 60].map(v => String(v).padStart(2, '0')).join(':');
   $('balance').textContent = profile.coins.toLocaleString('en-US');
   $('progress').textContent = `已招待 ${state.served} 位　·　${state.combo} 连击`;
   renderSeats();
   const [instruction, focus] = guide();
-  const flash = notice && notice.until > state.time && mode === 'playing';
+  const flash = notice && notice.until > state.now && mode === 'playing';
   $('hint').textContent = flash ? notice.text : instruction;
   $('hint').style.fontSize = Math.min(16, 218 / $('hint').textContent.length) + 'px';
   const previous = $('hits').querySelector('.next');
   if (previous?.dataset.testid !== focus) {
     previous?.classList.remove('next');
-    if (focus) hit(focus).classList.add('next');
+    if (focus) hit(focus)?.classList.add('next');
   }
   $('roast').style.opacity = state.portions ? 1 : .23;
   $('stock').textContent = state.portions ? `已削 ${Math.round(state.shaved * 100)}% · 余${state.portions}份` :
-    `烤制中 ${Math.ceil(state.roastAt - state.time)} 秒`;
+    `烤制中 ${Math.ceil(state.roastAt - state.now)} 秒`;
   draw('supply', Array.from({ length: state.bread }, (_, n) =>
     `<use href="#flatbread" transform="translate(0 ${-12 - n * 12}) scale(.92 .56)"/>`).join(''));
   draw('tray', state.shaved ? use('slices', 0, 488, .65 + state.shaved * .5) : '');
-  const b = state.board;
-  let tortilla = '';
-  if (b?.rolled) tortilla = use('wrap', 0, 0, 1.5);
-  else if (b) {
-    tortilla = use('flatbread', 0, 0, 1.32);
-    if (b.fish) tortilla += use('slices', 0, 0, 1.35);
-    if (b.sauce) tortilla += `<path d="M-19-24L22-13L-22 0L21 11L-15 23" fill="none" stroke="${b.sauce === 'tuna' ? '#ffece3' : '#ffe360'}" stroke-width="7"/>`;
-  }
-  if (b?.sauce) tortilla += use(menu[b.sauce].icon, 79, -38, .85);
-  draw('tortilla', tortilla);
-  draw('packed', state.bag ? use('wrap', 0, -4, 1.08) + use(menu[state.bag.split(':')[1]].icon, 14, 44, .72) : '');
+  drawBoards();
+  drawKitchen();
 }
 
 // 所有手指和笔的坐标都换算回 1180 × 820 的店面。
@@ -365,11 +381,12 @@ function cancelGesture() {
 }
 function dragIcon(source) {
   if (source === 'salmon-tray') return state.shaved >= 1 ? 'slices' : null;
-  if (source === 'wrap-board') return state.board?.rolled ? 'wrap' : null;
-  if (source === 'wrap-bag') return state.bag ? 'wrap' : null;
-  if (source === 'flatbread') return state.bread ? 'flatbread' : null;
-  if (source.startsWith('sauce-')) return menu[source.slice(6)].icon;
-  if (source === 'snack-fish') return menu.cookie.icon;
+  if(source.startsWith('wrap-board')) return state.k.boards[boardIndex(source)]?.rolled?'wrap':null;
+  if(source==='flatbread') return state.bread?'flatbread':null;
+  if(source.startsWith('sauce-')) return menu[source.slice(6)].icon;
+  if(source.startsWith('topping-')&&source!=='topping-fries') return menu[source.slice(8)].icon;
+  const item=itemAt(source);
+  if(item && ['ready','burnt'].includes(item.phase)) return menu[dishOf(item.food)].icon;
 }
 function down(e) {
   if (e.button !== 0) return;
@@ -387,6 +404,7 @@ function down(e) {
   e.target.setPointerCapture(e.pointerId);
   gesture = { source, id: e.pointerId, start: point(e), moved: false,
     pressure: e.pointerType === 'pen' ? e.pressure : null };
+  if(mode==='playing') pressKitchen(gesture);
 }
 function move(e) {
   const g = gesture;
@@ -405,14 +423,14 @@ function move(e) {
     }
     return;
   }
-  if (!g.moved) return;
+  if (strokeKitchen(g,p,e) || !g.moved) return;
   const icon = dragIcon(g.source);
   if (!icon) return;
-  if (!$('drag').firstChild) $('drag').innerHTML = use(icon, 0, -34, 1.18);
+  if (!$('drag').firstChild) $('drag').innerHTML = `<g color="${menu.gummy.variants[snackMap[g.source]?.split(':')[1]]||'#ff779a'}">${use(icon,0,-34,1.18)}</g>`;
   $('drag').setAttribute('transform', `translate(${p.x} ${p.y})`);
   const dest = targetAt(e);
   $('hits').querySelector('.drop')?.classList.remove('drop');
-  if (dest !== g.source && (dest === 'wrap-board' || dest === 'wrap-bag' || dest.startsWith('customer-')))
+  if (dest !== g.source && (dest.startsWith('wrap-board') || dest.startsWith('warmer-slot') || dest==='trash' || dest === 'wrap-bag' || dest.startsWith('customer-')))
     hit(dest)?.classList.add('drop');
 }
 
@@ -432,7 +450,7 @@ function up(e) {
   }
   notice = null;
   if (target.startsWith('counter-coins-') && target === g.source) collect(Number(target.slice(14)));
-  else if (mode === 'playing') perform(g.source, target, g.moved);
+  else if (mode === 'playing') perform(g,target);
   render();
   save();
 }
@@ -459,18 +477,22 @@ function listen() {
   });
 }
 async function init() {
-
-  for (let i = 0; i < level.seats; i++) {
-    $('visitors').insertAdjacentHTML('beforeend', `<g id="visitor${i}" transform="translate(${seatX(i)} 0)"></g>`);
-    $('payment').insertAdjacentHTML('beforeend', `<g id="plate${i}" transform="translate(${seatX(i)} 0)"></g>`);
-    $('hits').insertAdjacentHTML('beforeend', `<rect data-testid="customer-${i}" x="${seatX(i)-66}" y="166" width="132" height="128" rx="16"/>
-      <rect data-testid="counter-coins-${i}" x="${seatX(i)-53}" y="304" width="106" height="60" rx="26"/>`);
-  }
   try {
-    const previous = JSON.parse(localStorage.getItem(key));
-    if (previous?.day?.day === level.day) profile = previous;
-  } catch { $('warning').hidden = false; }
-  state = profile.day || newDay();
+    const previous=JSON.parse(localStorage.getItem(key));
+    if(previous?.day?.day) Object.assign(profile,previous);
+  } catch { $('warning').hidden=false; }
+  const seed=new URLSearchParams(location.search).get('seed');
+  if(seed!==null) profile.seed=Number(seed);
+  planDay(profile.day?.day||1);
+  state={...newDay(),...profile.day};
+  if(profile.day && !profile.day.k) {
+    state.now=state.time;
+    if(state.board) state.k.boards[0]={...state.board,fish:Number(state.board.fish),extra:[]};
+    if(state.bag) state.k.bag=ready(state.bag);
+    delete state.board;
+    delete state.bag;
+  }
+  stationSetup();
   render();
   if (state.result) showResult();
   else if (state.time >= level.duration) {

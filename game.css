@@ -51,3 +51,12 @@ button:active { transform:translateY(3px) }
   main{display:none}
   #portrait{display:block; color:#fff3d3; background:#71342d; font-size:28px; padding:22px 40px; border-radius:40px}
 }
+.moveIn { animation:moveIn .78s cubic-bezier(.22,1.4,.55,1) }
+@keyframes moveIn { from {transform:translateY(85px);opacity:0} }
+.burnt { filter:brightness(.32) }
+.first,.cooking { opacity:.72 }
+.ready { filter:drop-shadow(0 0 4px #fff69b) }
+#cooking,#stations { pointer-events:none }
+#balance { font-size:23px }
+.rolling { transform-origin:0 233px; animation:roll 1.3s ease-in-out }
+@keyframes roll { to { transform:rotate(360deg) } }
