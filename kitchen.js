@@ -2,9 +2,12 @@
 
 const openFood = id => known(menu[id].day);
 const units = { fryer:1, grill:3, warmer:2, drink:1, board:1, bin:recipes.bin };
-const snackMap = {};
+const snackMap = {}, snackChoices={};
 for (const [id,m] of Object.entries(menu)) {
-  if (m.source) snackMap[m.source] = id;
+  if(m.source) {
+    (snackChoices[m.source] ||= []).push(id);
+    snackMap[m.source] ||= id;
+  }
   for (const variant in m.variants) snackMap['snack-'+id+'-'+variant] = id+':'+variant;
 }
 const dishOf = food => food.split(':')[0];
@@ -19,7 +22,7 @@ function freshKitchen() {
   const slots = n => Array(n).fill(null);
   return {fryer:slots(units.fryer), grill:slots(units.grill), warmer:slots(units.warmer),
     drink:slots(units.drink), coffee:slots(units.drink), blender:null, fridge:null,
-    snacks:{},fries:[], boards:slots(units.board), selected:null, pending:null, bag:null};
+    snacks:{},choices:{},fries:[], boards:slots(units.board), selected:null, pending:null, bag:null};
 }
 function temperature(item) {
   if (!item || item.phase !== 'ready') return null;
@@ -30,7 +33,7 @@ function temperature(item) {
 }
 function icon(food, x=0, y=0, size=45) {
   const [id,v] = food.split(':');
-  const scale = {skewer:128,wrap:90,fries:76,prawn:85,tuna:55,chicken:55,cheese:48,dried:22,powder:36,double:44,gummy:46};
+  const scale = {skewer:128,shake:88,wrap:90,fries:76,prawn:85,tuna:55,chicken:55,cheese:48,dried:22,powder:36,double:44,gummy:46};
   const art = use(id === 'double' ? 'doubleFish' : menu[id].icon, id==='powder'?11:0, id==='powder'?17:0);
   const n=rank(menu[id]?.upgrade||id);
   const deco=n?`<circle r="${size*.46}" fill="none" stroke="#ffc040" stroke-width="${n*.6}"/>${use('star',size*.32,-size*.33,.28+n*.06)}`:'';
@@ -42,7 +45,11 @@ function tag(x,y,text,color='#743721',w=48) {
 function stationSetup() {
   let art = '';
   const ids = ['pause','nuomi','fish-spit','salmon-tray','flatbread','wrap-bag','sauce-tuna','sauce-chicken','snack-fish'];
+  for(const [source,choices] of Object.entries(snackChoices)) {
+    snackMap[source]=state.k.choices?.[source]||choices.find(openFood);
+  }
   staffArt(ids);
+  for(const node of $('board').querySelectorAll(':scope > ellipse,:scope > use')) node.style.display=units.board===2?'none':'';
   if (units.board===2) ids.push('wrap-board-left','wrap-board-right');
   else ids.push('wrap-board');
   function add(day,svg,...buttons) {
@@ -69,7 +76,7 @@ function stationSetup() {
     if(openFood('prawn')) add(6,fixtures.prawn,'fryer-prawn');
   }
   if(openFood('skewer')) {
-    add(4,`<g data-testid="grill">${fixtures.grill}</g>`);
+    add(4,fixtures.grill);
     for(let i=0;i<units.grill;i++) ids.push('grill-slot-'+i);
   }
   if(openFood('milk')) {
@@ -99,6 +106,7 @@ function stationSetup() {
 }
 
 function cook(type,i,food) {
+  sound('fry');
   const m=menu[food], grill=type==='grill';
   const duration=m.time*effect[type].speed/(grill?2:1);
   const start=state.now+(m.coat||0);
@@ -110,13 +118,13 @@ function tickKitchen() {
     if(!item || item.phase==='burnt' || now<item.end) continue;
     if(item.phase==='first') item.phase='flip';
     if(item.phase==='cooking') Object.assign(item,ready(item.food,item.end));
-    if(now>=item.end+item.grace) {
+    if(!profile.cheats.noBurn&&now>=item.end+item.grace) {
       item.phase='burnt';
       lose('焦了，拖到垃圾桶');
     }
   }
   for(const stock of Object.values(k.snacks)) {
-    if(!stock.left && (effect.snack.auto||now>=stock.end)) stock.left=snackStock.capacity;
+    if(!stock.left && !stock.held && (effect.snack.auto||now>=stock.end)) stock.left=snackStock.capacity;
   }
   if(k.blender?.phase==='auto'&&now>=k.blender.end) k.blender=ready('shake');
   for(const item of k.coffee) if(item?.phase==='brew' && item.end<=now) item.phase='draw';
@@ -135,11 +143,11 @@ function consume(id) {
   if(snackMap[id]) {
     const stock=k.snacks[id] ||= {left:snackStock.capacity,held:0};
     if(!stock.held) {
-      stock.held=Math.min(stock.left,effect.snack.batch);
-      stock.left-=stock.held;
+      stock.held=effect.snack.batch;
+      stock.left--;
     }
     stock.held--;
-    if(!stock.left) stock.end=state.now+snackStock.refill;
+    if(!stock.left&&!stock.held) stock.end=state.now+snackStock.refill;
   } else if(id==='wrap-bag') k.bag=null;
   else if(id==='topping-fries') k.fries.shift();
   else if(id==='blender'||id==='fridge') k[id]=null;
@@ -150,6 +158,7 @@ function pressKitchen(g) {
   if(powerOff()&&/^(drink|coffee|blender)/.test(id)) return message('还没来电');
   if(id.startsWith('drink-outlet') && !k.drink[i]) {
     if(k.blender && k.blender.phase!=='ready') return message('先完成奶昔');
+    k.milkSelected=false;
     g.hold='milk';
   }
   if(id==='blender' && k.blender?.phase==='loaded') g.hold='shake';
@@ -161,7 +170,7 @@ function pressKitchen(g) {
   if(id==='fridge' && k.fridge?.phase==='sealed') g.last=g.start;
   if(id.startsWith('coffee-cup') && k.coffee[i]?.phase==='draw') {
     g.last=g.start;
-    g.length=0;
+    g.length=k.coffee[i].length||0;
   }
 }
 function strokeKitchen(g,p,e) {
@@ -185,6 +194,7 @@ function strokeKitchen(g,p,e) {
     const width=g.pressure===null?4:1+7*e.pressure;
     if(Math.hypot(p.x-x,p.y-730)<30 && Math.hypot(g.last.x-x,g.last.y-730)<34) {
       g.length+=d;
+      item.length=g.length;
       item.ink.push([g.last.x,g.last.y,p.x,p.y,width]);
     }
     g.last=p;
@@ -194,7 +204,14 @@ function strokeKitchen(g,p,e) {
 function useKitchen(g,target) {
   const k=state.k,id=g.source,i=indexOfSlot(id), item=itemAt(id), tap=id===target&&!g.moved;
   if(powerOff()&&/^(drink|coffee|blender)/.test(id)) return message('前半场停电');
-  if(tap && id==='nuomi-cook') return hireChef();
+  if(tap&&snackChoices[id]?.length>1) {
+    const choices=snackChoices[id].filter(openFood);
+    const next=choices[(choices.indexOf(snackMap[id])+1)%choices.length];
+    k.choices ||= {};
+    k.choices[id]=snackMap[id]=next;
+    return message(menu[next].name);
+  }
+  if(tap && id==='nuomi-cook') return profile.cheats.infiniteCook?message('糯米正在自动下厨'):hireChef();
   if(tap && id==='drink-fill') {
     if(k.blender&&k.blender.phase!=='ready') return message('先完成奶昔');
     const empty=k.drink.indexOf(null);
@@ -226,7 +243,7 @@ function useKitchen(g,target) {
   }
   if(tap && (id==='fryer-fries'||id==='fryer-prawn')) {
     k.selected=id.slice(6);
-    if(k.pending!=null) { cook('fryer',k.pending,k.selected); k.pending=null; }
+    if(k.pending!=null) { cook('fryer',k.pending,k.selected); k.pending=k.selected=null; }
     else message('再点一个空炸篮');
     return;
   }
@@ -256,7 +273,11 @@ function useKitchen(g,target) {
     else message('按住瓶子来回摇晃');
     return;
   }
-  if(tap && id==='drink-milk') return message(k.blender&&k.blender.phase!=='ready'?'先做好奶昔':'按住出奶口，变绿松手');
+  if(tap && id==='drink-milk') {
+    if(k.blender&&k.blender.phase!=='ready') return message('先做好奶昔');
+    k.milkSelected=true;
+    return message('按住出奶口，变绿松手');
+  }
   if(item?.phase!=='ready') return;
   if(id.startsWith('fryer-basket') && item.food==='fries') {
     if(target!=='topping-fries') return message('先倒入薯条格');
@@ -270,7 +291,17 @@ function useKitchen(g,target) {
     k.warmer[indexOfSlot(target)]={food:item.food,at:item.at,phase:'ready'};
   } else if(target.startsWith('customer-')) {
     const dest=indexOfSlot(target);
-    if(!deliver(state.seats[dest]?.reserved??dest,item.food,temperature(item))) return;
+    const seat=state.seats[dest]?.reserved??dest;
+    if(!deliver(seat,item.food,temperature(item))) return;
+    if(snackMap[id]) {
+      consume(id);
+      const s=state.seats[seat];
+      while(k.snacks[id].held && s.order.some((v,j)=>v===item.food&&!s.done.includes(j))) {
+        if(!deliver(seat,item.food,'stable')) break;
+        consume(id);
+      }
+      return;
+    }
   } else return;
   consume(id);
 }
@@ -280,6 +311,10 @@ function drawKitchen() {
   let art='';
   const paint=(item,x,y,size=48)=> {
     art+=icon(item.food,x,y,size);
+    if(dishOf(item.food)==='wrap') {
+      const parts=item.food.split(':').slice(1);
+      art+=parts.map((id,i)=>icon(id,x-18+14*i,y-16,16)).join('');
+    }
     const temp=temperature(item);
     if(tempLabel[temp]) art+=tag(x+16,y+17,tempLabel[temp],{hot:'#aa3622',warm:'#865013',cold:'#375575'}[temp],23);
   };
@@ -306,6 +341,7 @@ function drawKitchen() {
     });
   }
   if(openFood('milk')) {
+    if(k.milkSelected) art+=use('star',854,413,.68);
     k.drink.forEach((item,i)=>{
       if(item?.phase==='ready') paint(item,874+66*i,562);
       else if(item) art+=tag(874+66*i,565,'接奶');
@@ -337,9 +373,15 @@ function drawKitchen() {
     art+=tag(817,650,k.fridge.phase==='ready'?'开好啦':n>=Math.ceil(recipes.shakes*effect.drink.speed)&&state.now>=k.fridge.end?'点开盖':'摇 '+n,'#8e3c1c',68);
   }
   if(powerOff()) art+=tag(902,492,'停电中','#712d29',90)+tag(694,710,'停电中','#712d29',90);
-  if(rank('chef')&&available('chef')) {
+  if(profile.cheats.infiniteCook||rank('chef')&&available('chef')) {
     const left=state.chefUntil-state.now;
-    art+=tag(1114,304,level.rules.strike?'罢工中':left>0?Math.ceil(left)+' 秒':'余 '+(value('chef').times-state.uses)+' 次','#773529',74);
+    art+=tag(1114,304,profile.cheats.infiniteCook?'无限':level.rules.strike?'罢工中':left>0?Math.ceil(left)+' 秒':'余 '+(value('chef').times-state.uses)+' 次','#773529',74);
+  }
+  for(const [key,choices] of Object.entries(snackChoices)) {
+    if(choices.filter(openFood).length<2) continue;
+    const [x,y,w,h]=areas[key];
+    art+=`<circle cx="${x+w/2}" cy="${y+h/2}" r="31" fill="#fff0bd"/>`+
+      icon(snackMap[key],x+w/2,y+h/2,48)+tag(x+w/2,y+17,'点切换');
   }
   for(const [key,stock] of Object.entries(k.snacks)) {
     const [x,y,w,h]=areas[key];
@@ -349,7 +391,7 @@ function drawKitchen() {
 }
 function drawBoards() {
   const k=state.k;
-  for(const node of $('board').querySelectorAll(':scope > ellipse,:scope > use')) node.style.display=units.board===2?'none':'';
+
   const content=k.boards.map((b,i)=>{
     const split=units.board>1;
     const x=split?(i?58:-58):0;
@@ -374,6 +416,7 @@ function kitchenHint(food) {
   const dish=dishOf(food);
   const source=Object.keys(snackMap).find(id=>snackMap[id]===food);
   if(source) return ['拖出'+menu[dish].name+'给客人',source];
+  if(menu[dish].source) return ['点罐子换到'+menu[dish].name,menu[dish].source];
   const k=state.k;
   const location=Object.keys(areas).find(id=>hit(id)&&itemAt(id)?.phase==='ready'&&itemAt(id).food===food);
   if(location && !(dish==='fries'&&location.startsWith('fryer'))) return ['把'+menu[dish].name+'拖给顾客',location];

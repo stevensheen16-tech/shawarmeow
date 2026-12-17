@@ -9,7 +9,10 @@ const use = (name, x = 0, y = 0, scale = 1) =>
 const seatX = i => 261 + 147 * i;
 const hit = id => $('hits').querySelector(`[data-testid="${id}"]`);
 let state, mode = 'loading', notice, gesture, lastTime, savedSecond;
-let profile = { upgrades:{cream:1,bow:1,cap:1},wear:{theme:'cream',hat:'cap',clothes:'bow'},cards:[],draws:0, seed:Math.floor(Math.random()*4294967296), coins: 0, best: 0, seen: [], day: null };
+function initialProfile() {
+  return {cheats:defaults(),pen:false,sound:true,foods:[], upgrades:{cream:1,bow:1,cap:1},wear:{theme:'cream',hat:'cap',clothes:'bow'},cards:[],draws:0, seed:Math.floor(Math.random()*4294967296), coins: 0, best: 0, seen: [], day: null };
+}
+let profile=initialProfile();
 
 function newDay() {
   return {
@@ -21,7 +24,8 @@ function newDay() {
 }
 function save() {
   try {
-    savedSecond = Math.floor(state.time);
+    for(const id of Object.keys(menu)) if(openFood(id)&&!profile.foods.includes(id)) profile.foods.push(id);
+    savedSecond = Math.floor(state.now);
     localStorage.setItem(key, JSON.stringify({ ...profile, day: state }));
   } catch { $('warning').hidden = false; }
 }
@@ -40,6 +44,10 @@ function panel(title, text, label, testId) {
   scene.classList.add('paused');
 }
 function resume() {
+  initAudio();
+  sound('ding');
+  taps=[];
+  dress();
   if(!state.time&&level.rules.name) message(level.rules.note,5);
   mode = 'playing';
   $('panel').hidden = true;
@@ -70,6 +78,7 @@ function settle() {
   showResult();
 }
 function showResult() {
+  dress(state.result.stars);
   mode = 'result';
   const { stars, reward, income } = state.result;
   panel(`第 ${state.day} 天打烊啦`,state.day===30?'糯米小吃店营业一个月啦':`最佳净收入 ${profile.best}`,'进入商店','settle-shop');
@@ -98,8 +107,7 @@ function arrivals() {
     state.seats[i]={cat:item.cat,order:item.order,done:[],arrived:state.time,reveal,
       deadline:state.time+patienceOf(item.cat),id:state.next++};
     if(cat.slots===2) state.seats[i+1]={reserved:i};
-    if(!profile.seen.includes(item.cat)) {
-      profile.seen.push(item.cat);
+    if(!profile.seen.includes(item.cat)&&!state.seats.some(s=>s?.cat===item.cat&&s.intro)) {
       state.seats[i].intro=reveal+recipes.intro;
     }
   }
@@ -128,6 +136,7 @@ function collect(i) {
   state.tips += payment.tip;
   state.seats[i] = null;
   animateCoin(i);
+  sound('coin');
   if (state.time >= level.duration) settle();
 }
 function priceOf(food) {
@@ -158,10 +167,12 @@ function deliver(i,food,temp='hot') {
   }
   if(temp==='cold') s.cold=true;
   if(temp==='warm') s.warm=true;
-  if(food.includes(':powder')) s.roll=true;
+  if(food.includes(':powder')) { s.roll=true; s.rollAt=state.now; }
   s.done.push(n);
+  sound('ding');
   extras(food,i);
   if(s.done.length<s.order.length) return true;
+  if(!profile.seen.includes(s.cat)) profile.seen.push(s.cat);
   if(!s.cold) { state.served++; state.combo++; }
   else state.combo=0;
   state.bestCombo=Math.max(state.bestCombo,state.combo);
@@ -173,6 +184,7 @@ function deliver(i,food,temp='hot') {
   const factor=(s.roll?economy.powderBonus:1)*(s.warm?economy.warmFactor:1)*(cat.tip||1)
     *(luxury?economy.maxDishBonus:1)*(level.rules.tips||1)*value('music');
   s.bill={price, tip:!s.cold && patience>=.5?Math.ceil(price*patience*economy.tipRate*bonus*factor):0};
+  if(profile.cheats.tripleTips) s.bill.tip=Math.ceil(price*economy.tipRate*economy.triple);
   if(cat.style==='critic'&&!s.cold&&!s.warm&&!s.wrong&&patience>=.5) s.bill.tip+=economy.criticReward;
   s.departAt=state.now+(s.roll?1.5:.75);
   if(food!=='mystery') message(s.cold?'菜凉了，客人不太满意':state.combo>=economy.comboFrom?`${state.combo} 连击！点金币收钱`:'做好啦！记得点金币',1.5);
@@ -182,13 +194,15 @@ function deliver(i,food,temp='hot') {
 function update(seconds) {
   state.now+=seconds;
   tickKitchen();
-  state.time = Math.min(level.duration, state.time + seconds);
+  if(!profile.cheats.pauseTime) state.time = Math.min(level.duration, state.time + seconds);
   const now = state.time;
   const closing = now >= level.duration;
   if (!state.portions && state.now >= state.roastAt) state.portions = equipment.fish.capacity;
   if (!state.bread && state.now >= state.breadAt) state.bread = equipment.bread.capacity;
   state.seats.forEach((s, i) => {
     if (!s || s.payment || s.reserved!=null) return;
+    if(s.intro&&state.now>=s.intro&&!profile.seen.includes(s.cat)) profile.seen.push(s.cat);
+    if(profile.cheats.neverAngry && !profile.cheats.pauseTime) s.deadline+=seconds;
     if (s.bill) {
       if (closing || state.now >= s.departAt) {
         if(customers[s.cat].slots===2) state.seats[i+1]=null;
@@ -197,13 +211,16 @@ function update(seconds) {
     } else if (closing || (s.leaving && now >= s.leaving)) {
       if(customers[s.cat].slots===2) state.seats[i+1]=null;
       state.seats[i] = null;
-    } else if (now >= s.deadline && !s.leaving) {
+    } else if (now >= s.deadline && !profile.cheats.neverAngry && !s.leaving) {
       s.leaving = now + .7;
       stopCombo();
       state.missed++;
     }
   });
   if(!closing) assist();
+  else if(rank('cashier')&&available('cashier')) state.seats.forEach((s,i)=>{
+    if(s?.payment) { s.payment.tip+=value('cashier').bonus; collect(i); }
+  });
   if (closing) {
     if (mode === 'playing') {
       cancelGesture();
@@ -220,7 +237,7 @@ function frame(now) {
     update((now - lastTime) / 1000);
     lastTime = now;
     render();
-    if (Math.floor(state.time) !== savedSecond) save();
+    if (Math.floor(state.now) !== savedSecond) save();
   }
   requestAnimationFrame(frame);
 }
@@ -236,7 +253,7 @@ function perform(g,target) {
   const k=state.k, onBoard=target.startsWith('wrap-board');
   const index=boardIndex(target), b=k.boards[index];
   if(source==='pause'&&target===source) return pause();
-  if(source==='nuomi'&&target===source) return message('喵～ 今天也辛苦啦！');
+  if(source==='nuomi'&&target===source) return pet();
   if(source==='flatbread' && onBoard && !b && state.bread) {
     k.boards[index]={fish:0,extra:[]};
     if(!--state.bread) state.breadAt=state.now+equipment.bread.refill;
@@ -324,7 +341,7 @@ function renderSeats() {
       }
     }
     if (s?.order) {
-      const t = Math.max(0, (s.deadline - state.time) / patienceOf(s.cat));
+      const t = Math.min(1, Math.max(0, (s.deadline - state.time) / patienceOf(s.cat)));
       $('patience' + i).setAttribute('width', t * 85);
       $('patience' + i).setAttribute('fill', t > .5 ? '#76c572' : t > .2 ? '#ff9d39' : '#d94237');
     }
@@ -341,9 +358,11 @@ function guide() {
   const food = s.order.find((_, n) => !s.done.includes(n));
   if(dishOf(food)!=='wrap') return kitchenHint(food);
   const k=state.k;
+  const waitingWrap=k.warmer.findIndex(item=>item&&match(item.food)===match(food));
+  if(waitingWrap>=0) return ['把保温台的卷拖给'+customers[s.cat].name,'warmer-slot-'+waitingWrap];
   if(k.bag) return [match(k.bag.food)===match(food)?'把纸袋拖给'+customers[s.cat].name:'拖回砧板修改或暂存保温台','wrap-bag'];
   const [,sauce,...parts]=clean(food).split(':');
-  const board=k.boards[0];
+  const board=k.boards[0]||k.boards[1];
   if(!board) return state.bread?['把饼皮拖到砧板上','flatbread']:['饼皮补货中…'];
   if(board.rolled) return ['把卷好的饼拖进纸袋','wrap-bag'];
   if(!board.fish || (parts.includes('double')&&board.fish<2)) {
@@ -354,7 +373,7 @@ function guide() {
   const missing=parts.find(p=>p!=='double'&&!board.extra.includes(p));
   if(missing==='fries'&&!k.fries.length) return kitchenHint('fries');
   if(missing) return ['把'+menu[missing].name+'拖到饼上','topping-'+missing];
-  return ['点一下饼，把它卷起来',units.board===2?'wrap-board-left':'wrap-board'];
+  return ['点一下饼，把它卷起来',units.board===2?(k.boards[0]?'wrap-board-left':'wrap-board-right'):'wrap-board'];
 }
 function draw(id, html) {
   const node = $(id);
@@ -364,6 +383,10 @@ function draw(id, html) {
   }
 }
 function render() {
+  idleCat();
+  $('cheatPaw').style.display=cheating()?'':'none';
+  $('balance').style.fontSize=Math.min(23,152/profile.coins.toLocaleString('en-US').length)+'px';
+  $('dayLabel').style.fontSize=Math.min(18,80/(String(state.day).length+2))+'px';
   $('dayLabel').textContent=`第 ${state.day} 天`;
   const left = Math.ceil(level.duration - state.time);
   $('clock').textContent = [Math.floor(left / 60), left % 60].map(v => String(v).padStart(2, '0')).join(':');
@@ -413,17 +436,19 @@ function dragIcon(source) {
   if(item && ['ready','burnt'].includes(item.phase)) return menu[dishOf(item.food)].icon;
 }
 function down(e) {
-  if (e.button !== 0) return;
+  if (e.button !== 0 || e.target.closest('input,button:disabled')) return;
   if (e.pointerType === 'pen') {
     activePens.add(e.pointerId);
     cancelGesture();
   } else if (activePens.size || gesture) return;
   const source = targetAt(e);
   if (!source) return;
-  if (!e.target.closest('button')) {
+  if (!e.target.closest('button') && !(mode==='ready'&&source==='nuomi-home')) {
     if (mode !== 'playing' && !(mode === 'closing' && source.startsWith('counter-coins-'))) return;
     if (!hit(source)) return;
   }
+  if(mode==='ready'&&source!=='nuomi-home') taps=[];
+  lastPet=state.now;
   e.preventDefault();
   e.target.setPointerCapture(e.pointerId);
   gesture = { source, id: e.pointerId, start: point(e), moved: false,
@@ -436,7 +461,7 @@ function move(e) {
   const p = point(e);
   const dx = p.x - g.start.x, dy = p.y - g.start.y;
   if (g.pressure != null) g.pressure = Math.max(g.pressure, e.pressure);
-  if (Math.hypot(dx, dy) > 9) g.moved = true;
+  if (Math.hypot(dx, dy) > (profile.pen?3:9)) g.moved = true;
   if (g.source === 'fish-spit') {
     if (!g.cut && dy >= equipment.knife.stroke && dy > Math.abs(dx) && p.x < 164) {
       g.cut = true;
@@ -450,7 +475,7 @@ function move(e) {
   if (strokeKitchen(g,p,e) || !g.moved) return;
   const icon = dragIcon(g.source);
   if (!icon) return;
-  if (!$('drag').firstChild) $('drag').innerHTML = `<g color="${menu.gummy.variants[snackMap[g.source]?.split(':')[1]]||'#ff779a'}">${use(icon,0,-34,1.18)}</g>`;
+  if (!$('drag').firstChild) $('drag').innerHTML = `<g color="${menu.gummy.variants[snackMap[g.source]?.split(':')[1]]||'#ff779a'}">${use(icon,0,profile.pen?-8:-34,1.18)}</g>`;
   $('drag').setAttribute('transform', `translate(${p.x} ${p.y})`);
   const dest = targetAt(e);
   $('hits').querySelector('.drop')?.classList.remove('drop');
@@ -505,6 +530,9 @@ async function init() {
   const seed=new URLSearchParams(location.search).get('seed');
   if(seed!==null) profile.seed=Number(seed);
   catArt();
+  for(const m of Object.values(menu)) if(m.art&&!$(m.icon)) {
+    $('art').insertAdjacentHTML('beforeend',`<g id="${m.icon}">${m.art}</g>`);
+  }
   if(profile.day && profile.fixedCount<levels.length && profile.day.day>profile.fixedCount)
     profile.day={day:profile.fixedCount+1};
   profile.fixedCount=levels.length;
@@ -525,10 +553,11 @@ async function init() {
     $('panel').hidden = true;
     settle();
   } else home();
+  exposeGame();
   listen();
   requestAnimationFrame(frame);
 }
-init().catch(error => {
+window.addEventListener('DOMContentLoaded',()=>init().catch(error => {
   console.error(error);
   $('message').textContent = '店面加载失败，请确认游戏文件完整。';
-});
+}));

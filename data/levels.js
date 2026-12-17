@@ -37,3 +37,10 @@ const levels = [
   dayPlan(29,23,4,770,1350,'combo'),
   dayPlan(30,24,4,850,1500,'party')
 ];
+
+// 比例 0 到 1。lastCall 为打烊前预留的秒数。
+const orderRates={
+  lastCall:25, easyDays:5, easyPair:.2, minPairDay:14, wrap:.46,
+  toppingMax:.82, toppingStep:.095, secondExtra:.55, exclude:.55,
+  secretPowder:.5, doubleFish:.45, twoDrinks:.75, rainDrink:.74
+};

@@ -42,18 +42,19 @@ function planDay(day) {
     let cursor=random()*weights.reduce((a,b)=>a+b,0);
     return list.find((_,i)=>(cursor-=weights[i])<=0)||list.at(-1);
   };
+  if(debut[0]==='kitten') debut.unshift('calico');
   function wrap(style) {
     const parts=['wrap',weighted(['tuna','chicken'])];
     const extras=[...toppings];
     const hard=rules.wraps || style==='picky' || style==='secret';
-    if(extras.length && (hard || random()<Math.min(.82,day*.095))) {
-      const extra=style==='secret'&&extras.includes('powder')&&random()<.5?'powder':weighted(extras);
+    if(extras.length && (hard || random()<Math.min(orderRates.toppingMax,day*orderRates.toppingStep))) {
+      const extra=style==='secret'&&extras.includes('powder')&&random()<orderRates.secretPowder?'powder':weighted(extras);
       parts.push(extra);
       extras.splice(extras.indexOf(extra),1);
-      if((day>=recipes.extraDay||hard)&&extras.length&&(hard||random()<.55))
-        parts.push((style==='secret'||random()<.55?'!':'')+weighted(extras));
+      if((day>=recipes.extraDay||hard)&&extras.length&&(hard||random()<orderRates.secondExtra))
+        parts.push((style==='secret'||random()<orderRates.exclude?'!':'')+weighted(extras));
     }
-    if(day>=recipes.doubleDay && (style==='giant'||style==='hungry'&&random()<.45)) parts.push('double');
+    if(day>=recipes.doubleDay && (style==='giant'||style==='hungry'&&random()<orderRates.doubleFish)) parts.push('double');
     return parts.join(':');
   }
   function dish(id) {
@@ -63,7 +64,7 @@ function planDay(day) {
   const roster=cats.filter(id=>!(rules.snacks&&['hot','savory','regular'].includes(customers[id].style))&&!(rules.wraps&&id==='kitten'));
   for(let i=0;i<level.total;i++) {
     const wave=rules.wave||1;
-    let at=Math.round(Math.floor(i/wave)*(level.duration-25)/Math.max(1,Math.ceil(level.total/wave)-1));
+    let at=Math.round(Math.floor(i/wave)*(level.duration-orderRates.lastCall)/Math.max(1,Math.ceil(level.total/wave)-1));
     let cat=debut[i]||pick(roster);
     if(rules.party&&i<cats.length) cat=cats[i];
     if(rules.critic&&i===1) cat='critic';
@@ -76,7 +77,7 @@ function planDay(day) {
     const dark=at<level.duration*(rules.outage||0);
     let pool=dark?dishes.filter(id=>!['milk','latte','shake'].includes(id)):dishes;
     const harder=Math.min(endless.maxComplexity,beyond/endless.complexityDays);
-    let count=day<=5?1+Number(day>1&&random()<.2):Math.min(level.maxItems,1+Math.floor(random()*level.maxItems)+Number(day>=14)+Number(random()<harder));
+    let count=day<=orderRates.easyDays?1+Number(day>1&&random()<orderRates.easyPair):Math.min(level.maxItems,1+Math.floor(random()*level.maxItems)+Number(day>=orderRates.minPairDay)+Number(random()<harder));
     if(style==='hungry'&&day>1) count=Math.min(level.maxItems,count+1);
     if(style==='giant') count=4;
     const order=[];
@@ -87,14 +88,14 @@ function planDay(day) {
     if(style==='sweet') pool=pool.filter(id=>snacks.includes(id)||id==='shake');
     if(style==='baby') { pool=snacks; count=1; }
     if(rules.snacks) pool=snacks;
-    else if(preferWrap || (!i&&day===1) || (!['baby','sweet','thirsty','rich'].includes(style)&&random()<.46*(rank('wrap')===5?masteryWeight:1))) order.push(wrap(style));
+    else if(preferWrap || (!i&&day===1) || (!['baby','sweet','thirsty','rich'].includes(style)&&random()<orderRates.wrap*(rank('wrap')===5?masteryWeight:1))) order.push(wrap(style));
     if(!rules.snacks && style==='regular') { pool=sides; count=2; }
     if(!rules.snacks && style==='thirsty' && !dark) {
       pool=drinks;
-      count=Math.min(level.maxItems,order.length+(random()<.75?2:1));
+      count=Math.min(level.maxItems,order.length+(random()<orderRates.twoDrinks?2:1));
     }
     while(order.length<count) {
-      const hot=rules.hotDrinks&&pool.includes('milk')&&random()<.74;
+      const hot=rules.hotDrinks&&pool.includes('milk')&&random()<orderRates.rainDrink;
       order.push(dish(hot?pick(['milk','latte']):weighted(pool)));
     }
     level.arrivals.push({at,cat,order});

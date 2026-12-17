@@ -19,15 +19,17 @@ function catArt() {
   }
 }
 function staffArt(ids) {
+  dress();
   const hired=Object.keys(helpers).filter(id=>rank(id)&&available(id));
   $('employees').innerHTML=hired.filter(id=>id!=='chef').map(id=>`<g data-testid="helper-${id}">${fixtures[id]}</g>`).join('');
-  const chef=hired.includes('chef');
+  const chef=hired.includes('chef')||profile.cheats.infiniteCook;
   if(chef) ids.push('nuomi-cook');
   $('chefButton').innerHTML=chef?fixtures.chef:'';
   const count=rank('fish')>=5?2:1;
   $('roast').innerHTML=`<g class="turn">${count===1?'<use href="#spindle" transform="scale(1.65 1)"/>':'<use href="#spindle" x="-38"/><use href="#spindle" x="38"/>'}</g>`;
   $('roast').classList.toggle('gilded',rank('fish')===10);
   scene.dataset.theme=profile.wear.theme;
+  season();
 }
 function hireChef() {
   if(level.rules.strike) return message('糯米今天罢工');
@@ -95,7 +97,7 @@ function assist() {
       }
     }
   }
-  if(!level.rules.strike && state.chefUntil>state.now) {
+  if(profile.cheats.infiniteCook||(!level.rules.strike && state.chefUntil>state.now)) {
     state.seats.forEach((s,i)=>{
       if(!s?.order||s.bill||s.leaving||s.reveal>state.now||s.intro>state.now) return;
       const wrap=s.order.find((o,j)=>!s.done.includes(j)&&dishOf(o)==='wrap');
@@ -121,4 +123,18 @@ function extras(food,i) {
       message('抽到卡片 · '+customers[card].name);
     }
   }
+}
+
+function season() {
+  const theme=profile.wear.theme;
+  const decorations={
+    cream:'',
+    midnight:'<path d="M0-13A14 14 0 1 0 13 6Q-6 9 0-13" fill="#ffdf8a"/>',
+    sakura:'<path d="M0-2Q-20-18-14 3Q-16 17 0 7Q17 17 11 2Q16-18 0-2" fill="#ffe2eb" stroke="#f07983"/><circle r="4" fill="#ffc864"/>',
+    snow:'<path d="M-10 0H10M-7-7L7 7M-7 7L7-7M0-10V10" fill="none" stroke="#fff9f4" stroke-width="4"/>',
+    beach:'<path d="M-15 0Q0-23 15 0Z" fill="#fa7060"/><path d="M0 0V14" stroke="#885434" stroke-width="3"/>'
+  };
+  const motif=level.rules.hotDrinks?'<path d="M0-9Q-13 8 0 9Q13 8 0-9Z" fill="#83bfed" stroke="none"/>':decorations[theme];
+  $('season').innerHTML=motif?Array.from({length:21},(_,i)=>`<g transform="translate(${i*53+74} ${103+i*39%105}) rotate(${i*7%35-18})" opacity=".76" stroke-width="1.5">${motif}</g>`).join(''):'';
+  scene.classList.toggle('night',level.event==='night');
 }

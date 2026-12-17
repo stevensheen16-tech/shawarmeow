@@ -115,9 +115,10 @@
 <g transform="translate(1053 38)">
  <rect x="-111" y="-22" width="222" height="48" rx="24" fill="url(#cream)"/>
  <text id="dayLabel" data-testid="day" x="-65" y="8" style="font-size:18px">第 1 天</text>
- <use xlink:href="#coin" x="-1"/><text id="balance" class="number" x="62" y="11" data-testid="coins">0</text>
+ <use xlink:href="#coin" x="-1"/><g id="cheatPaw" data-testid="cheat-paw" transform="translate(0 -1) scale(.7)" color="#763223"><use href="#paw"/></g><text id="balance" class="number" x="62" y="11" data-testid="coins">0</text>
 </g>
 
+<g id="season"></g>
 <g id="visitors"></g><g id="employees"></g>
 <rect y="280" width="1180" height="540" fill="#bd683e"/>
 <rect y="385" width="1180" height="425" fill="url(#wood)"/>
@@ -127,7 +128,7 @@
 <path d="M0 286H1180M0 370H1180M0 805H1180" stroke="#ffe3a2" stroke-width="4"/>
 
 <g id="payment"></g>
-<use href="#nuomi" transform="translate(1116 233) scale(.82)"/>
+<g transform="translate(1116 233) scale(.82)"><g id="counterCat"></g></g>
 <g pointer-events="none">
  <rect x="201" y="9" width="238" height="52" rx="18" fill="#783b29"/>
  <text id="hint" data-testid="hint" class="honey small" x="320" y="41"></text>
@@ -215,7 +216,7 @@
 </svg>
 <section id="panel" role="dialog" aria-labelledby="heading">
  <article id="basic">
-  <svg id="portraitCat" viewBox="-95 -90 190 180" stroke="#663624" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"><use href="#nuomi"/></svg>
+  <svg id="portraitCat" data-testid="nuomi-home" viewBox="-95 -90 190 180" stroke="#663624" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"><use href="#nuomi"/></svg>
   <h1 id="heading">沙威喵传奇</h1>
   <div class="stars" id="stars"></div>
   <div id="score"></div>
@@ -239,5 +240,7 @@
 <script src="data/events.js"></script>
 <script src="staff.js"></script>
 <script src="shop.js"></script>
+<script src="extras.js"></script>
 <script src="game.js"></script>
+<script src="nuomi.js"></script>
 </body></html>
