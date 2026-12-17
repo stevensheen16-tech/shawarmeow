@@ -273,3 +273,32 @@ const fixtures = {
   slot: `  <rect x="-29" y="-29" width="58" height="58" rx="10" fill="#b35332" stroke-width="2"/>
   <rect x="-26" y="-23" width="52" height="50" rx="8" fill="#ffce7d" stroke="none"/>`
 };
+fixtures.apprentice=`<g transform="translate(834 247) scale(.65)">
+ <use href="#ginger"/>
+ <g id="apprentice-hat" transform="rotate(-9 0 -47)">
+  <path d="M-39-45Q-39-80 0-80Q36-80 42-47Z" fill="#52bab2"/>
+  <path d="M-11-78Q-26-65-22-46M12-77Q23-67 24-48" fill="none" stroke="#267b7b"/>
+  <ellipse cy="-81" rx="7" ry="4" fill="#ffcf5d"/>
+  <use href="#fish" color="#ffe678" transform="translate(2 -62) scale(.71)"/>
+  <path d="M-40-48Q-4-54 42-48Q61-42 56-36Q51-29 15-38L-39-40Z" fill="#308d91"/>
+  <path d="M-33-45L18-44Q42-42 50-38" stroke="#8ee0cc" fill="none"/>
+ </g>
+ <use href="#helper"/>
+</g>`;
+fixtures.waiter=`<g transform="translate(925 246) scale(.65)">
+ <use href="#cow"/><use href="#helper"/><use href="#bow" color="#ffb535" y="42"/>
+</g>`;
+fixtures.cashier=`<g transform="translate(1016 247) scale(.63)">
+ <use href="#bib" color="#a67559"/><use href="#head" fill="#b88664"/><g clip-path="url(#mask)"><use href="#tabby" color="#654338"/></g>
+ <use href="#ears"/><use href="#eyes"/><use href="#face"/><use href="#helper"/>
+ <path d="M-48 39l28 5M48 39l-28 5" stroke="#7893b8" stroke-width="11"/>
+</g>`;
+fixtures.chef=`<g transform="translate(1114 335)">
+ <rect x="-57" y="-25" width="114" height="56" rx="20" fill="#a45226"/>
+ <rect x="-57" y="-29" width="114" height="55" rx="20" fill="url(#gold)"/>
+ <rect x="-51" y="-23" width="102" height="42" rx="15" fill="#9c3d29" stroke="#fff0a9" stroke-width="2"/>
+ <text y="-4" style="fill:#fff8df;font-size:14px">糯米</text>
+ <text y="13" style="fill:#fff8df;font-size:16px">亲自下厨</text>
+ <use href="#star" transform="translate(-28 -10) scale(.56)"/>
+ <use href="#star" transform="translate(28 -10) scale(.56)"/>
+</g>`;

@@ -118,7 +118,7 @@
  <use xlink:href="#coin" x="-1"/><text id="balance" class="number" x="62" y="11" data-testid="coins">0</text>
 </g>
 
-<g id="visitors"></g>
+<g id="visitors"></g><g id="employees"></g>
 <rect y="280" width="1180" height="540" fill="#bd683e"/>
 <rect y="385" width="1180" height="425" fill="url(#wood)"/>
 <rect y="385" width="1180" height="425" fill="url(#grain)"/>
@@ -209,19 +209,21 @@
  <path d="M-24-60H21" stroke="#fffaf1" stroke-width="3"/>
 </g>
 
-<g id="stations"></g><g id="cooking"></g>
+<g id="chefButton"></g><g id="stations"></g><g id="cooking"></g>
 <g id="hits" class="hits"></g>
 <g id="effects"></g><g id="drag"></g>
 </svg>
 <section id="panel" role="dialog" aria-labelledby="heading">
- <article>
+ <article id="basic">
   <svg id="portraitCat" viewBox="-95 -90 190 180" stroke="#663624" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"><use href="#nuomi"/></svg>
   <h1 id="heading">沙威喵传奇</h1>
   <div class="stars" id="stars"></div>
   <div id="score"></div>
   <p id="message">糯米正在准备开店…</p>
   <button type="button" data-testid="start" id="action" hidden>开始营业</button>
+  <nav id="links"></nav>
  </article>
+ <article id="window" hidden></article>
 </section>
 <div id="warning" hidden>此浏览器暂时无法保存进度</div>
 </main>
@@ -234,5 +236,8 @@
 <script src="stations.js"></script>
 <script src="kitchen.js"></script>
 <script src="orders.js"></script>
+<script src="data/events.js"></script>
+<script src="staff.js"></script>
+<script src="shop.js"></script>
 <script src="game.js"></script>
 </body></html>

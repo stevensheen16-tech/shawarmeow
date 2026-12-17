@@ -9,12 +9,12 @@ const use = (name, x = 0, y = 0, scale = 1) =>
 const seatX = i => 261 + 147 * i;
 const hit = id => $('hits').querySelector(`[data-testid="${id}"]`);
 let state, mode = 'loading', notice, gesture, lastTime, savedSecond;
-let profile = { seed:Math.floor(Math.random()*4294967296), coins: 0, best: 0, seen: [], day: null };
+let profile = { upgrades:{cream:1,bow:1,cap:1},wear:{theme:'cream',hat:'cap',clothes:'bow'},cards:[],draws:0, seed:Math.floor(Math.random()*4294967296), coins: 0, best: 0, seen: [], day: null };
 
 function newDay() {
   return {
     day: level.day, time: 0, next: 0, seats: Array(level.seats).fill(null),
-    k:freshKitchen(), now:0, portions: equipment.fish.capacity, shaved: 0, roastAt: 0,
+    nextHelp:{}, chefUntil:0,uses:0,saves:0,k:freshKitchen(), now:0, portions: equipment.fish.capacity, shaved: 0, roastAt: 0,
     bread: equipment.bread.capacity, breadAt: 0, sales: 0, tips: 0, costs: 0,
     combo: 0, bestCombo: 0, served: 0, errors: 0, missed: 0, result: null
   };
@@ -27,6 +27,10 @@ function save() {
 }
 
 function panel(title, text, label, testId) {
+  $('window').hidden=true;
+  $('basic').hidden=false;
+  $('stars').textContent=$('score').textContent=$('links').innerHTML='';
+  $('panel').dataset.testid=mode;
   $('heading').textContent = title;
   $('message').textContent = text;
   $('action').textContent = label;
@@ -36,13 +40,7 @@ function panel(title, text, label, testId) {
   scene.classList.add('paused');
 }
 function resume() {
-  if (mode === 'result') {
-    planDay(state.day+1);
-    state = newDay();
-    stationSetup();
-    notice = null;
-    $('stars').textContent = $('score').textContent = '';
-  }
+  if(!state.time&&level.rules.name) message(level.rules.note,5);
   mode = 'playing';
   $('panel').hidden = true;
   scene.classList.remove('paused');
@@ -57,6 +55,7 @@ function pause() {
   mode = 'paused';
   save();
   panel('休息一下', '顾客会等你回来，营业时间也暂停了。', '继续营业', 'resume');
+  $('links').innerHTML=button('home','回主界面','light');
 }
 function settle() {
   if (state.result || state.seats.some(s => s?.payment)) return;
@@ -73,6 +72,7 @@ function settle() {
 function showResult() {
   mode = 'result';
   const { stars, reward, income } = state.result;
+  panel(`第 ${state.day} 天打烊啦`,state.day===30?'糯米小吃店营业一个月啦':`最佳净收入 ${profile.best}`,'进入商店','settle-shop');
   $('stars').textContent = '★'.repeat(stars) + '☆'.repeat(3 - stars);
   const rows = [
     ['餐点收入', state.sales], ['小费', state.tips], ['食材损失', state.costs],
@@ -80,7 +80,7 @@ function showResult() {
     ['今日净收入', income], ['星级奖励', '+' + reward], ['金币余额', profile.coins]
   ];
   $('score').innerHTML = rows.map(([k, v]) => `<span>${k}</span><strong>${v}</strong>`).join('');
-  panel(`第 ${state.day} 天打烊啦`, `最佳净收入 ${profile.best}`, '下一天', 'next-day');
+
   $('panel').dataset.testid = 'settlement';
 }
 
@@ -91,16 +91,16 @@ function arrivals() {
   while (state.next < level.arrivals.length) {
     const item = level.arrivals[state.next];
     if (item.at > state.time) return;
-    const i = state.seats.indexOf(null);
-    if (i < 0) return;
-    const cat = customers[item.cat];
-    state.seats[i] = {
-      cat: item.cat, order: item.order, done: [], arrived: state.time,
-      deadline: state.time + cat.patience, id: state.next++
-    };
-    if (!profile.seen.includes(item.cat)) {
+    const cat=customers[item.cat];
+    const i=state.seats.findIndex((s,j)=>!s && (cat.slots!==2||state.seats[j+1]===null));
+    if(i<0) return;
+    const reveal=state.now+(cat.delay||0);
+    state.seats[i]={cat:item.cat,order:item.order,done:[],arrived:state.time,reveal,
+      deadline:state.time+patienceOf(item.cat),id:state.next++};
+    if(cat.slots===2) state.seats[i+1]={reserved:i};
+    if(!profile.seen.includes(item.cat)) {
       profile.seen.push(item.cat);
-      state.seats[i].intro = state.now + recipes.intro;
+      state.seats[i].intro=reveal+recipes.intro;
     }
   }
 }
@@ -132,19 +132,24 @@ function collect(i) {
 }
 function priceOf(food) {
   const [id,...parts]=clean(food).split(':');
-  return menu[id].price+(id==='wrap'?parts.reduce((sum,v)=>sum+(v==='double'?economy.extraFish:menu[v].price),0):0);
+  return Math.round(menu[id].price*prices(id)+(id==='wrap'?parts.reduce((sum,v)=>sum+(v==='double'?economy.extraFish:menu[v].price*prices(v)),0):0));
 }
 function lose(text) {
   const cost=Math.min(economy.mistakeCost,profile.coins);
   profile.coins-=cost;
   state.costs+=cost;
   state.errors++;
-  state.combo=0;
+  stopCombo();
   message(text+(cost?' −'+cost:''));
 }
 function deliver(i,food,temp='hot') {
   const s=state.seats[i];
   if (!s?.order || s.leaving || s.departAt) return false;
+  if(s.reveal>state.now) return false;
+  if(customers[s.cat].style==='hot'&&temp!=='hot') {
+    lose('无毛猫只吃热的');
+    return false;
+  }
   const n=s.order.findIndex((v,j)=>match(v)===match(food)&&!s.done.includes(j));
   if(n<0) {
     s.wrong=true;
@@ -155,17 +160,22 @@ function deliver(i,food,temp='hot') {
   if(temp==='warm') s.warm=true;
   if(food.includes(':powder')) s.roll=true;
   s.done.push(n);
+  extras(food,i);
   if(s.done.length<s.order.length) return true;
   if(!s.cold) { state.served++; state.combo++; }
   else state.combo=0;
   state.bestCombo=Math.max(state.bestCombo,state.combo);
   const price=s.order.reduce((sum,v)=>sum+priceOf(v),0);
-  const patience=(s.deadline-state.time)/customers[s.cat].patience;
-  const bonus=Math.min(economy.comboLimit,1+Math.max(0,state.combo-economy.comboFrom+1)*economy.comboStep);
-  const factor=(s.roll?2:1)*(s.warm?.5:1);
+  const patience=Math.min(1,(s.deadline-state.time)/patienceOf(s.cat));
+  const bonus=Math.min(level.rules.limit||economy.comboLimit,1+Math.max(0,state.combo-economy.comboFrom+1)*economy.comboStep);
+  const cat=customers[s.cat];
+  const luxury=cat.style==='rich'&&s.order.some(v=>rank(dishOf(v))===5);
+  const factor=(s.roll?economy.powderBonus:1)*(s.warm?economy.warmFactor:1)*(cat.tip||1)
+    *(luxury?economy.maxDishBonus:1)*(level.rules.tips||1)*value('music');
   s.bill={price, tip:!s.cold && patience>=.5?Math.ceil(price*patience*economy.tipRate*bonus*factor):0};
+  if(cat.style==='critic'&&!s.cold&&!s.warm&&!s.wrong&&patience>=.5) s.bill.tip+=economy.criticReward;
   s.departAt=state.now+(s.roll?1.5:.75);
-  message(s.cold?'菜凉了，客人不太满意':state.combo>=economy.comboFrom?`${state.combo} 连击！点金币收钱`:'做好啦！记得点金币',1.5);
+  if(food!=='mystery') message(s.cold?'菜凉了，客人不太满意':state.combo>=economy.comboFrom?`${state.combo} 连击！点金币收钱`:'做好啦！记得点金币',1.5);
   return true;
 }
 
@@ -178,17 +188,22 @@ function update(seconds) {
   if (!state.portions && state.now >= state.roastAt) state.portions = equipment.fish.capacity;
   if (!state.bread && state.now >= state.breadAt) state.bread = equipment.bread.capacity;
   state.seats.forEach((s, i) => {
-    if (!s || s.payment) return;
+    if (!s || s.payment || s.reserved!=null) return;
     if (s.bill) {
-      if (closing || state.now >= s.departAt) state.seats[i] = { payment: s.bill };
+      if (closing || state.now >= s.departAt) {
+        if(customers[s.cat].slots===2) state.seats[i+1]=null;
+        state.seats[i] = { payment:s.bill };
+      }
     } else if (closing || (s.leaving && now >= s.leaving)) {
+      if(customers[s.cat].slots===2) state.seats[i+1]=null;
       state.seats[i] = null;
     } else if (now >= s.deadline && !s.leaving) {
       s.leaving = now + .7;
-      state.combo = 0;
+      stopCombo();
       state.missed++;
     }
   });
+  if(!closing) assist();
   if (closing) {
     if (mode === 'playing') {
       cancelGesture();
@@ -277,31 +292,39 @@ function introCard(id) {
 function renderSeats() {
   state.seats.forEach((s, i) => {
     const visitor = $('visitor' + i);
+    const wide=s?.cat&&customers[s.cat].slots===2;
+    const hidden=s?.reveal>state.now;
+    const center=seatX(i)+(wide?73:0);
+    if(visitor.getAttribute('transform')!==`translate(${center} 0)`) {
+      visitor.setAttribute('transform',`translate(${center} 0)`);
+      $('plate'+i).setAttribute('transform',`translate(${center} 0)`);
+    }
     const plate = $('plate' + i);
-    const signature = JSON.stringify([s?.id, s?.intro > state.now, s?.done, s?.leaving, s?.payment]);
+    const signature = JSON.stringify([s?.id, s?.reserved,hidden, s?.intro > state.now, s?.done, s?.leaving, s?.payment]);
     if (visitor.dataset.signature !== signature) {
       const animate = s?.id != null && visitor.dataset.customer !== String(s.id);
       visitor.dataset.signature = signature;
       visitor.dataset.customer = s?.id ?? '';
       visitor.innerHTML = '';
       plate.innerHTML = use('coinPlate', 0, 335);
-      hit('customer-' + i).style.display = s?.order && !s.leaving ? '' : 'none';
+      if(s?.reserved!=null) plate.innerHTML='';
+      hit('customer-' + i).style.display = (s?.order||s?.reserved!=null) && !s.leaving ? '' : 'none';
       hit('counter-coins-' + i).style.display = s?.payment ? '' : 'none';
       if (s?.payment) {
         plate.innerHTML += use('payout', 0, 335);
-      } else if (s) {
+      } else if (s?.order) {
         visitor.innerHTML = `<g class="${s.leaving ? 'angry' : animate ? 'enter' : ''}">
-          <g transform="translate(0 119)" data-testid="order-${i}">
+          <g opacity="${hidden?0:1}" transform="translate(0 119)" data-testid="order-${i}">
             <rect x="-68" y="-43" width="136" height="86" rx="21" fill="#fffcf1"/>${s.intro > state.now ? introCard(s.cat) : orderIcons(s)}
             <rect id="patience${i}" x="-38" y="32" height="6" rx="3" stroke="none"/>
-          </g><g class="${s.roll?'rolling':''}">${use(s.cat,0,233)}</g>
+          </g><g class="${s.roll?'rolling':''}">${use(s.cat,0,s.cat==='kitten'?250:233,wide?1.18:s.cat==='kitten'?.74:1)}</g>
           ${s.leaving ? '<path d="M-34 210l18 9m32 0 18-9" stroke="#b43225" stroke-width="5"/>' : ''}
         </g>`;
-        plate.innerHTML += `<use href="#feet" y="236" color="${customers[s.cat].paws}"/>`;
+        plate.innerHTML += `<use href="#feet" y="236" color="${customers[s.cat].paws||customers[s.cat].coat}"/>`;
       }
     }
     if (s?.order) {
-      const t = Math.max(0, (s.deadline - state.time) / customers[s.cat].patience);
+      const t = Math.max(0, (s.deadline - state.time) / patienceOf(s.cat));
       $('patience' + i).setAttribute('width', t * 85);
       $('patience' + i).setAttribute('fill', t > .5 ? '#76c572' : t > .2 ? '#ff9d39' : '#d94237');
     }
@@ -314,6 +337,7 @@ function guide() {
   const i = state.seats.findIndex(s => s?.order && !s.bill && !s.leaving);
   if (i < 0) return ['准备好啦，等下一位客人'];
   const s = state.seats[i];
+  if(s.reveal>state.now) return ['等客人开口'];
   const food = s.order.find((_, n) => !s.done.includes(n));
   if(dishOf(food)!=='wrap') return kitchenHint(food);
   const k=state.k;
@@ -396,7 +420,7 @@ function down(e) {
   } else if (activePens.size || gesture) return;
   const source = targetAt(e);
   if (!source) return;
-  if (e.target !== $('action')) {
+  if (!e.target.closest('button')) {
     if (mode !== 'playing' && !(mode === 'closing' && source.startsWith('counter-coins-'))) return;
     if (!hit(source)) return;
   }
@@ -442,10 +466,7 @@ function up(e) {
   const target = targetAt(e);
   cancelGesture();
   if (!$('panel').hidden) {
-    if (g.source === $('action').dataset.testid && g.source === target) {
-      $('panel').removeAttribute('data-testid');
-      resume();
-    }
+    if(g.source===target && !g.moved) uiAction(target);
     return;
   }
   notice = null;
@@ -483,6 +504,10 @@ async function init() {
   } catch { $('warning').hidden=false; }
   const seed=new URLSearchParams(location.search).get('seed');
   if(seed!==null) profile.seed=Number(seed);
+  catArt();
+  if(profile.day && profile.fixedCount<levels.length && profile.day.day>profile.fixedCount)
+    profile.day={day:profile.fixedCount+1};
+  profile.fixedCount=levels.length;
   planDay(profile.day?.day||1);
   state={...newDay(),...profile.day};
   if(profile.day && !profile.day.k) {
@@ -499,11 +524,7 @@ async function init() {
     mode = 'closing';
     $('panel').hidden = true;
     settle();
-  } else {
-    mode = 'ready';
-    if (profile.day) panel('欢迎回来', '进度已保存，糯米在等你。', '继续营业', 'resume');
-    else panel('沙威喵传奇', '第 1 天 · 把食物拖给点单的猫咪，别忘了点金币。', '开始营业', 'start');
-  }
+  } else home();
   listen();
   requestAnimationFrame(frame);
 }
