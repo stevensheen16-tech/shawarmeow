@@ -8,7 +8,8 @@
 <meta name="apple-mobile-web-app-title" content="沙威喵传奇">
 <meta name="theme-color" content="#914326">
 <link rel="manifest" href="./manifest.webmanifest">
-<link rel="icon" href="data:,">
+<link rel="apple-touch-icon" sizes="180x180" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
 <link rel="stylesheet" href="game.css">
 <title>沙威喵传奇 · 糯米小吃店</title>
 </head>
@@ -127,17 +128,11 @@
 
 <g id="payment"></g>
 <use href="#nuomi" transform="translate(1116 233) scale(.82)"/>
-<g transform="translate(841 162)">
- <rect x="-186" y="-52" width="372" height="125" rx="24" fill="#a55836"/>
- <rect x="-186" y="-57" width="372" height="124" rx="24" fill="url(#cream)"/>
- <rect x="-175" y="-46" width="350" height="102" rx="18" fill="none" stroke="#e8b471" stroke-dasharray="4 7" stroke-width="2"/>
- <use href="#paw" transform="translate(-135 -18) rotate(-16) scale(.82)" color="#c26a41"/>
- <text id="guideTitle" y="-11" style="fill:#97432b">糯米的小提示</text>
- <text class="hint" id="hint" data-testid="hint" y="31"></text>
-</g>
-<g transform="translate(845 330)">
- <rect x="-143" y="-23" width="286" height="46" rx="23" fill="#934928"/>
- <text id="progress" class="honey" data-testid="combo" y="6"></text>
+<g pointer-events="none">
+ <rect x="201" y="9" width="238" height="52" rx="18" fill="#783b29"/>
+ <text id="hint" data-testid="hint" class="honey small" x="320" y="41"></text>
+ <rect x="748" y="9" width="186" height="52" rx="18" fill="#783b29"/>
+ <text id="progress" class="honey small" data-testid="combo" x="841" y="41"></text>
 </g>
 <!-- 初始设备，解锁前留空 -->
 <g class="stand" transform="translate(85 202) scale(.9 1)">
@@ -240,6 +235,7 @@
 </section>
 <div id="warning" hidden>此浏览器暂时无法保存进度</div>
 </main>
+<script src="art.js"></script>
 <script src="data/menu.js"></script>
 <script src="data/customers.js"></script>
 <script src="data/economy.js"></script>

@@ -98,7 +98,7 @@ function arrivals() {
     };
     if (!profile.seen.includes(item.cat)) {
       profile.seen.push(item.cat);
-      message(cat.trait, 2.4, '新朋友 · ' + cat.name);
+      state.seats[i].intro = state.time + 2.4;
     }
   }
 }
@@ -199,7 +199,7 @@ function frame(now) {
 function slice(pressure) {
   if (!state.portions || state.shaved >= 1) return;
   const k = equipment.knife;
-  const amount = pressure == null ? k.normal : k.light + pressure * (k.maximum - k.light);
+  const amount = pressure == null ? k.normal : k.light + Math.max(0, Math.min(1, pressure)) * (k.maximum - k.light);
   state.shaved = Math.min(1, state.shaved + amount);
   if (state.shaved >= 1 && --state.portions === 0) state.roastAt = state.time + equipment.fish.roast;
 }
@@ -246,11 +246,16 @@ function orderIcons(s) {
     </g>`;
   }).join('');
 }
+function introCard(id) {
+  const cat = customers[id];
+  return `<g data-testid="intro-${id}"><text y="-15">${cat.name}</text>
+    <text y="7" style="font-size:12px" textLength="115" lengthAdjust="spacingAndGlyphs">${cat.trait}</text></g>`;
+}
 function renderSeats() {
   state.seats.forEach((s, i) => {
     const visitor = $('visitor' + i);
     const plate = $('plate' + i);
-    const signature = JSON.stringify([s?.id, s?.done, s?.leaving, s?.payment]);
+    const signature = JSON.stringify([s?.id, s?.intro > state.time, s?.done, s?.leaving, s?.payment]);
     if (visitor.dataset.signature !== signature) {
       const animate = s?.id != null && visitor.dataset.customer !== String(s.id);
       visitor.dataset.signature = signature;
@@ -264,7 +269,7 @@ function renderSeats() {
       } else if (s) {
         visitor.innerHTML = `<g class="${s.leaving ? 'angry' : animate ? 'enter' : ''}">
           <g transform="translate(0 119)" data-testid="order-${i}">
-            ${use('order')}${orderIcons(s)}
+            ${use('order')}${s.intro > state.time ? introCard(s.cat) : orderIcons(s)}
             <rect id="patience${i}" x="-38" y="20" height="6" rx="3" stroke="none"/>
           </g>${use(s.cat, 0, 233)}
           ${s.leaving ? '<path d="M-34 210l18 9m32 0 18-9" stroke="#b43225" stroke-width="5"/>' : ''}
@@ -318,8 +323,8 @@ function render() {
   renderSeats();
   const [instruction, focus] = guide();
   const flash = notice && notice.until > state.time && mode === 'playing';
-  $('guideTitle').textContent = flash ? notice.title : mode === 'closing' ? '打烊前收钱' : '糯米的小提示';
   $('hint').textContent = flash ? notice.text : instruction;
+  $('hint').style.fontSize = Math.min(16, 218 / $('hint').textContent.length) + 'px';
   const previous = $('hits').querySelector('.next');
   if (previous?.dataset.testid !== focus) {
     previous?.classList.remove('next');
@@ -453,17 +458,8 @@ function listen() {
     if (innerHeight > innerWidth) suspend();
   });
 }
-async function loadArt() {
-  // 只复用预览里的手绘矢量图形，不导入满级台面和触摸区域。
-  if ($('art').childElementCount) return;
-  const response = await fetch('./layout-preview.html');
-  if (!response.ok) throw Error('无法读取店面图案');
-  const doc = new DOMParser().parseFromString(await response.text(), 'text/html');
-  for (const defs of doc.querySelectorAll('svg > defs')) $('art').append(...defs.children);
-  if (!$('nuomi')) throw Error('未找到糯米');
-}
 async function init() {
-  await loadArt();
+
   for (let i = 0; i < level.seats; i++) {
     $('visitors').insertAdjacentHTML('beforeend', `<g id="visitor${i}" transform="translate(${seatX(i)} 0)"></g>`);
     $('payment').insertAdjacentHTML('beforeend', `<g id="plate${i}" transform="translate(${seatX(i)} 0)"></g>`);
@@ -491,5 +487,5 @@ async function init() {
 }
 init().catch(error => {
   console.error(error);
-  $('message').textContent = '店面加载失败，请通过网页地址打开游戏并刷新。';
+  $('message').textContent = '店面加载失败，请确认游戏文件完整。';
 });
