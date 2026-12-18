@@ -15,8 +15,9 @@ gear('fish','烤鱼柱',132,1,n=>({capacity:3+n,trayCapacity:3+Math.floor(n/3),r
 gear('knife','削鱼刀',148,1,n=>({normal:Math.min(1,.5+n/12),light:n>=6?1:.35+n*.09,maximum:Math.min(1,.9+.02*n),stroke:40-2*n,autoInterval:n===10?3:0}),{6:'一刀满份',10:'自动削鱼'});
 gear('bread','饼皮架',102,1,n=>({refill:4-n*.29,board:n>=5?2:1}),{5:'双砧板'});
 gear('fryer','炸锅',138,2,n=>({speed:1-.054*n,bin:3+n,fryer:1+(n>=4)+(n>=8),grace:n>=5?1.7:1}),{4:'多一个炸篮',5:'延长可捞时间',8:'第三个炸篮'});
-gear('grill','烤架',142,4,n=>({speed:1-.055*n,grill:3+(n>=4)+(n>=8),grace:n===10?2:1}),{4:'第四格',8:'第五格',10:'可捞时间翻倍'});
+gear('grill','烤架',142,4,n=>({speed:1-.055*n,grill:3+(n>=4)+(n>=8),autoFlip:n>=5,noBurn:n===10,grace:1}),{4:'第四格',5:'自动翻面',8:'第五格',10:'永不变焦'});
 gear('drink','饮料机',148,3,n=>({speed:1-.052*n,drink:1+(n>=7),fill:n>=3}),{3:'一键接满',7:'双杯同时做'});
+gear('coffee','咖啡机',144,9,n=>({speed:1-.052*n,auto:n>=5,coffee:1+(n>=7)}),{5:'免拉花',7:'双杯同时做'});
 gear('blender','搅拌机',131,7,n=>({window:1.1+.32*n,auto:n===10}),{10:'自动搅拌'});
 gear('snack','零食罐',108,1,n=>({batch:n+1,auto:n>=5}),{5:'自动补货'});
 gear('warmer','保温台',124,2,n=>({duration:n===10?Infinity:1+n*.18,warmer:2+(n>=3)+(n>=6)}),{3:'第三格',6:'第四格',10:'永久保温'});

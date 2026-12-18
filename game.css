@@ -92,6 +92,11 @@ button:disabled {background:#e2d5cd;color:#67554b; box-shadow:inset 0 2px white,
 #links {margin-bottom:0}
 #links button {font-size:.89em}
 
+.chefReady {animation:chefGlow 1s ease-in-out infinite alternate}
+@keyframes chefGlow {
+  from {filter:drop-shadow(0 0 3px #ffdf44)}
+  to {filter:drop-shadow(0 0 8px #fff675) brightness(1.12)}
+}
 .gilded {filter:sepia(.7) saturate(2.4) drop-shadow(0 0 7px gold)}
 #scene[data-theme=midnight] > rect[fill="url(#sky)"] {fill:#513765}
 #scene[data-theme=midnight] > rect[fill="url(#wood)"] {fill:#a75c48}

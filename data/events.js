@@ -1,7 +1,7 @@
 // 特殊日只改变当天的规则。无限营业复用同一张表。
 const events = {
   tour:{name:'猫猫旅行团',note:'一大群猫只点零食',snacks:true,wave:8},
-  rain:{name:'下雨天',note:'热饮畅销，小费翻倍',hotDrinks:true,tips:2,traffic:.75},
+  rain:{name:'下雨天',note:'热饮畅销，小费翻倍',hotDrinks:true,tips:2,maxGuests:18},
   critic:{name:'美食评论家',note:'完美招待戴眼镜的客人有大奖',critic:true},
   outage:{name:'停电半天',note:'前半场停用饮料机与咖啡机',outage:.5},
   fish:{name:'鱼鱼节',note:'每一单都要定制鱼鱼卷',wraps:true},
@@ -11,4 +11,4 @@ const events = {
   combo:{name:'双倍连击日',note:'连击小费最高四倍',limit:4},
   party:{name:'周年庆',note:'熟客们齐聚一堂',party:true}
 };
-const endless={frequency:3, growthDays:7, maxExtra:10, complexityDays:220, maxComplexity:.86};
+const endless={frequency:3};

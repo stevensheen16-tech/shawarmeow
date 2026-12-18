@@ -14,10 +14,10 @@ const menu = {
   gummy: { name:'猫爪软糖', day:8, icon:'gummy', price:17, time:0, kind:'snack', variants:{pink:'#ff779a',yellow:'#eca827',purple:'#ac87ef'} },
   latte: { name:'猫爪拿铁', day:9, icon:'latte', price:32, time:3, kind:'drink' },
   powder: { name:'木天蓼粉', day:11, icon:'leaf', price:8, time:0, kind:'topping', topping:true },
-  orange: { name:'气泡橘子水', day:13, icon:'orange', price:29, time:1, kind:'drink', stable:true },
+  orange: { name:'气泡橘子水', day:13, icon:'orange', price:29, time:0, kind:'drink', stable:true },
   mystery: { name:'盲盒猫饼干', day:18, icon:'blindBox', price:33, time:0, kind:'snack', source:'snack-mystery' }
 };
 const recipes = {
   warm:30, cool:60, batch:2, bin:3, milkWindow:1.2, blendWindow:1.1,
-  shakes:4, spray:11, stroke:23, pawLength:46, doubleDay:12, extraDay:6, intro:2.6
+  pawLength:46, doubleDay:12, extraDay:6, intro:2.6
 };

@@ -31,71 +31,147 @@ function staffArt(ids) {
   scene.dataset.theme=profile.wear.theme;
   season();
 }
+function chefStatus() {
+  const infinite=profile.cheats.infiniteCook;
+  const unlocked=infinite||!!rank('chef')&&available('chef');
+  const remaining=Math.max(0,state.chefUntil-state.now);
+  const usesLeft=Math.max(0,value('chef').times-state.uses);
+  const active=infinite||(!level.rules.strike&&remaining>0);
+  return {unlocked,active,infinite,remaining,usesLeft,ready:unlocked&&!active&&!level.rules.strike&&usesLeft>0};
+}
+const staffX={apprentice:834,waiter:925,cashier:1016};
+function cooldowns() {
+  const result={chef:chefStatus()};
+  for(const id of Object.keys(staffX)) {
+    const unlocked=!!rank(id)&&available(id);
+    const wait=value(id).wait, remaining=Math.max(0,(state.nextHelp[id]||0)-state.now);
+    result[id]={unlocked,wait,remaining,ready:unlocked&&!remaining};
+  }
+  return result;
+}
+function staffStatusArt() {
+  const stats=cooldowns(), chef=stats.chef;
+  let art='';
+  for(const [id,x] of Object.entries(staffX)) {
+    const {unlocked,remaining,wait}=stats[id];
+    if(!unlocked) continue;
+    const width=Math.round(68*Math.max(0,1-remaining/wait));
+    const action=state.helpTips?.[id];
+    art+=`<g data-testid="cooldown-${id}" transform="translate(${x} 175)">
+      <rect x="-37" y="-7" width="74" height="14" rx="7" fill="#703e2c" stroke="#fff5cc" stroke-width="2"/>
+      <rect x="-34" y="-4" width="${width}" height="8" rx="4" fill="${remaining?'#ffbc52':'#90d593'}" stroke="none"/>
+      ${action?.until>state.now?tag(0,-26,action.text,'#7b3624',89):''}</g>`;
+  }
+  $('chefButton').classList.toggle('chefReady',chef.ready);
+  if(chef.unlocked) {
+    const label=chef.active?'糯米下厨中':chef.ready?'糯米可以下厨了':level.rules.strike?'今天休息':'今日已用完';
+    const time=chef.infinite?'无限':(chef.active?Math.ceil(chef.remaining)+'秒 · ':'')+'余'+chef.usesLeft+'次';
+    if($('chefTimer').textContent!==time) $('chefTimer').textContent=time;
+    art+=tag(1114,122,label,'#883d25',118);
+  }
+  return art;
+}
 function hireChef() {
   if(level.rules.strike) return message('糯米今天罢工');
   const chef=value('chef');
-  if(state.chefUntil>state.now) return message('正在下厨');
+  if(state.chefUntil>state.now) return message('糯米下厨中');
   if(state.uses>=chef.times) return message('今天已经下厨啦');
   state.uses++;
   state.chefUntil=state.now+chef.duration;
-  message('糯米来帮忙啦');
+  message('糯米下厨中');
 }
-function helpWanted(food) {
-  return state.seats.findIndex(s=>s?.order&&!s.bill&&!s.leaving&&s.reveal<=state.now&&
-    s.order.some((o,i)=>!s.done.includes(i)&&match(o)===match(food)));
+// 按剩余耐心比例排，避免总是先照顾左侧或慢性子的客人。
+function urgentSeats() {
+  const ratio=s=>(s.deadline-state.time)/patienceOf(s.cat);
+  return state.seats.map((s,i)=>i).filter(i=>{
+    const s=state.seats[i];
+    return s?.order&&!s.bill&&!s.leaving&&s.reveal<=state.now;
+  }).sort((a,b)=>ratio(state.seats[a])-ratio(state.seats[b]));
+}
+function helpWanted(food,temp='hot',seats=urgentSeats()) {
+  return seats.find(i=>{
+    const s=state.seats[i];
+    return (customers[s.cat].style!=='hot'||temp==='hot')&&
+      s.order.some((o,j)=>!s.done.includes(j)&&match(o)===match(food));
+  })??-1;
 }
 function apprentice() {
   const k=state.k, types=value('apprentice').types;
+  const names={fries:'薯条',skewer:'烤串',prawn:'炸虾'};
+  // 先处理炉上即将烧焦的食物，再按顾客耐心补货。
   for(const [name,group] of [['grill',k.grill],['fryer',k.fryer]]) {
     for(const [i,item] of group.entries()) {
       if(!item || !types.includes(item.food)) continue;
       const source=(name==='fryer'?'fryer-basket-':'grill-slot-')+i;
       if(gesture?.source===source) continue;
-      if(item.phase==='flip') return useKitchen({source},source);
-      if(item.phase==='ready') {
-        if(item.food==='fries' && k.fries.length<units.bin) return useKitchen({source},'topping-fries');
-        const slot=k.warmer.indexOf(null);
-        if(item.food!=='fries'&&slot>=0) return useKitchen({source},'warmer-slot-'+slot);
+      if(item.phase==='flip') {
+        useKitchen({source},source);
+        return '小橘翻面';
       }
+      if(item.phase!=='ready') continue;
+      const fries=item.food==='fries',slot=k.warmer.indexOf(null);
+      if(fries?k.fries.length>=units.bin:slot<0) continue;
+      useKitchen({source},fries?'topping-fries':'warmer-slot-'+slot);
+      return '小橘做好'+names[item.food];
     }
   }
-  for(const s of state.seats) {
-    if(!s?.order||s.leaving||s.bill||s.reveal>state.now) continue;
+  const demand={};
+  for(const i of urgentSeats()) {
+    const s=state.seats[i];
     for(const food of types) {
-      const need=s.order.filter((v,j)=>!s.done.includes(j)&&clean(v).split(':').includes(food)).length;
+      const count=s.order.filter((v,j)=>!s.done.includes(j)&&clean(v).split(':').includes(food)).length;
+      if(!count) continue;
+      demand[food]=(demand[food]||0)+count;
       const type=food==='skewer'?'grill':'fryer';
-      if(type==='fryer'&&k.pending!==null) continue;
       const slot=k[type].indexOf(null);
-      const stock=k[type].concat(k.warmer).filter(it=>it?.food===food).length+(food==='fries'?k.fries.length:0);
-      if(slot>=0&&need>stock) return cook(type,slot,food);
+      const stock=k[type].filter(it=>it?.food===food&&it.phase!=='burnt')
+        .reduce((sum,it)=>sum+(food==='fries'?it.remaining??recipes.batch:1),0)+
+        (food==='fries'?k.fries.length:k.warmer.filter(it=>it?.food===food).length);
+      if(slot>=0&&demand[food]>stock) {
+        cook(type,slot,food);
+        return '小橘做'+names[food];
+      }
     }
   }
 }
-function assist() {
+function serveDrink() {
   const k=state.k;
-  for(const id of ['apprentice','waiter','cashier']) {
+  const sources=['drink-outlet-0','drink-outlet-1','blender','fridge','coffee-cup-0','coffee-cup-1',...k.warmer.map((_,i)=>'warmer-slot-'+i)];
+  const drinks=sources.filter(source=>{
+    const item=itemAt(source);
+    if((source==='blender'&&isBlender(gesture?.source))||gesture?.source===source||item?.phase!=='ready'||menu[dishOf(item.food)].kind!=='drink') return false;
+    return item.food!=='milk'||!(k.blender?.phase==='loaded'||gesture?.hold==='shake');
+  });
+  if(!drinks.length) return;
+  const seats=urgentSeats();
+  for(const i of seats) {
+    const source=drinks.find(id=>{
+      const it=itemAt(id);
+      return helpWanted(it.food,temperature(it),seats)===i;
+    });
+    if(!source) continue;
+    const food=itemAt(source).food;
+    useKitchen({source},'customer-'+i);
+    return '递上'+({milk:'羊奶',latte:'拿铁',shake:'奶昔',orange:'橘子水'}[food]||menu[food].name);
+  }
+}
+function takeCoins() {
+  const i=state.seats.findIndex(s=>s?.payment);
+  if(i<0) return;
+  const payment=state.seats[i].payment;
+  payment.tip+=value('cashier').bonus;
+  collect(i);
+  return '收钱 +'+(payment.price+payment.tip);
+}
+const staffActions={apprentice,waiter:serveDrink,cashier:takeCoins};
+function assist() {
+  for(const [id,act] of Object.entries(staffActions)) {
     if(!rank(id)||!available(id)||state.nextHelp[id]>state.now) continue;
+    const text=act();
+    if(!text) continue;
     state.nextHelp[id]=state.now+value(id).wait;
-    if(id==='apprentice') apprentice();
-    if(id==='cashier') {
-      const i=state.seats.findIndex(s=>s?.payment);
-      if(i>=0) {
-        state.seats[i].payment.tip+=value(id).bonus;
-        collect(i);
-      }
-    }
-    if(id==='waiter') {
-      for(const source of ['drink-outlet-0','drink-outlet-1','blender','fridge','coffee-cup-0','coffee-cup-1',...k.warmer.map((_,i)=>'warmer-slot-'+i)]) {
-        const item=itemAt(source);
-        if((source==='blender'&&isBlender(gesture?.source))||gesture?.source===source||item?.phase!=='ready'||menu[dishOf(item.food)].kind!=='drink') continue;
-        if(item.food==='milk' && (k.blender?.phase==='loaded'||gesture?.hold==='shake')) continue;
-        const target=helpWanted(item.food);
-        if(target>=0 && !(customers[state.seats[target].cat].style==='hot'&&temperature(item)!=='hot')) {
-          useKitchen({source},'customer-'+target);
-          break;
-        }
-      }
-    }
+    state.helpTips||={};
+    state.helpTips[id]={text,until:state.now+1.6};
   }
   if(profile.cheats.infiniteCook||(!level.rules.strike && state.chefUntil>state.now)) {
     state.seats.forEach((s,i)=>{

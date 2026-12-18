@@ -23,17 +23,17 @@ const areas = {"pause": [12, 7, 62, 62],
   "topping-cheese": [308, 411, 56, 168],
   "topping-fries": [374, 411, 56, 168],
   "topping-powder": [440, 411, 56, 168],
-  "grill-slot-0": [511, 407, 56, 170],
-  "grill-slot-1": [577, 407, 56, 170],
-  "grill-slot-2": [643, 407, 56, 170],
-  "grill-slot-3": [709, 407, 56, 170],
-  "grill-slot-4": [775, 407, 56, 170],
-  "drink-milk": [846, 398, 56, 56],
-  "blender-cup": [912, 398, 56, 56],
-  "blender": [912, 464, 56, 56],
-  "drink-fill": [846, 464, 56, 56],
-  "drink-outlet-0": [846, 530, 56, 64],
-  "drink-outlet-1": [912, 530, 56, 64],
+  "grill-slot-0": [511, 407, 48, 170],
+  "grill-slot-1": [569, 407, 48, 170],
+  "grill-slot-2": [627, 407, 48, 170],
+  "grill-slot-3": [685, 407, 48, 170],
+  "grill-slot-4": [743, 407, 48, 170],
+  "drink-milk": [806, 398, 76, 56],
+  "blender-cup": [892, 398, 76, 56],
+  "blender": [892, 464, 76, 56],
+  "drink-fill": [806, 464, 76, 56],
+  "drink-outlet-0": [806, 530, 76, 64],
+  "drink-outlet-1": [892, 530, 76, 64],
   "fryer-basket-0": [982, 409, 56, 120],
   "fryer-basket-1": [1048, 409, 56, 120],
   "fryer-basket-2": [1114, 409, 56, 120],
@@ -120,7 +120,7 @@ const fixtures = {
 <use href="#fry" transform="translate(230 114) rotate(5) scale(1.25 1.08)"/>
 <use href="#fry" transform="translate(241 119) rotate(-6) scale(1.25 1.08)"/>
 </g>`,
-  grill: `<g transform="translate(508 401) scale(1.069 1)" data-testid="grill">
+  grill: `<g transform="translate(508 401) scale(.938 1)" data-testid="grill">
  <rect x="13" y="169" width="278" height="30" rx="10" fill="#70382b"/>
  <rect width="305" height="191" rx="17" fill="url(#coral)"/>
  <rect width="305" height="152" rx="15" fill="#99514a"/>
@@ -150,7 +150,7 @@ const fixtures = {
  <rect x="109" y="138" width="79" height="55" rx="14" fill="url(#cream)"/>
  <use href="#prawn" transform="translate(148 166) rotate(18) scale(.65)"/>
 </g>`,
-  milk: `<g transform="translate(841 396)" data-testid="drink-machine">
+  milk: `<g transform="translate(801 396) scale(1.303 1)" data-testid="drink-machine">
  <rect x="0" y="2" width="129" height="202" rx="16" fill="#74578e"/>
  <rect width="129" height="199" rx="15" fill="url(#violet)"/>
  <g transform="translate(33 30)">
@@ -162,13 +162,13 @@ const fixtures = {
  <use href="#milk-nozzle" x="33" y="128"/>
  <rect y="192" width="129" height="11" rx="5" fill="url(#violet)" stroke-width="2.5"/>
 </g>`,
-  fill: `<g transform="translate(841 396)">
+  fill: `<g transform="translate(801 396) scale(1.303 1)">
  <g transform="translate(33 96)">
   <use href="#drink-key" color="#ffdc7b"/>
   <text y="-5">一键</text><text y="13">接满</text>
  </g>
 </g>`,
-  shake: `<g transform="translate(841 396)">
+  shake: `<g transform="translate(801 396) scale(1.303 1)">
  <g id="blenderArt" data-phase="empty" transform="translate(99 0)" aria-label="带刀片的搅拌机">
   <path d="M12 18H20Q27 18 26 25L23 40Q22 46 11 46" stroke-width="7" fill="none"/>
   <path d="M12 18H20Q27 18 26 25L23 40Q22 46 11 46" stroke-width="2.5" stroke="#f4ecff" fill="none"/>
@@ -194,7 +194,7 @@ const fixtures = {
   <text x="-1" y="105" style="font-size:16px">搅拌</text>
  </g>
 </g>`,
-  outlet: `<g transform="translate(841 396)">
+  outlet: `<g transform="translate(801 396) scale(1.303 1)">
  <use href="#milk-nozzle" x="99" y="128"/>
 </g>`,
   latte: `<g transform="translate(625 623)" data-testid="coffee-machine">
@@ -304,8 +304,6 @@ fixtures.chef=`<g transform="translate(1114 335)">
  <rect x="-57" y="-25" width="114" height="56" rx="20" fill="#a45226"/>
  <rect x="-57" y="-29" width="114" height="55" rx="20" fill="url(#gold)"/>
  <rect x="-51" y="-23" width="102" height="42" rx="15" fill="#9c3d29" stroke="#fff0a9" stroke-width="2"/>
- <text y="-4" style="fill:#fff8df;font-size:14px">糯米</text>
- <text y="13" style="fill:#fff8df;font-size:16px">亲自下厨</text>
- <use href="#star" transform="translate(-28 -10) scale(.56)"/>
- <use href="#star" transform="translate(28 -10) scale(.56)"/>
+ <text y="-5" style="fill:#fff8df;font-size:14px">糯米亲自下厨</text>
+ <text id="chefTimer" data-testid="cooldown-chef" y="13" style="fill:#fff2ab;font-size:14px">余2次</text>
 </g>`;

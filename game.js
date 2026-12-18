@@ -191,7 +191,7 @@ function deliver(i,food,temp='hot') {
   const cat=customers[s.cat];
   const luxury=cat.style==='rich'&&s.order.some(v=>rank(dishOf(v))===5);
   const factor=(s.roll?economy.powderBonus:1)*(s.warm?economy.warmFactor:1)*(cat.tip||1)
-    *(luxury?economy.maxDishBonus:1)*(level.rules.tips||1)*value('music');
+    *(luxury?economy.maxDishBonus:1)*(level.rules.tips||1)*(value('music')+level.signTip);
   s.bill={price, tip:!s.cold && patience>=.5?Math.ceil(price*patience*economy.tipRate*bonus*factor):0};
   if(profile.cheats.tripleTips) s.bill.tip=Math.ceil(price*economy.tipRate*economy.triple);
   if(cat.style==='critic'&&!s.cold&&!s.warm&&!s.wrong&&patience>=.5) s.bill.tip+=economy.criticReward;
@@ -314,8 +314,7 @@ function perform(g,target) {
 // 每种图案只量一次。用实际轮廓居中，给杯把、竹签和描边留出空间。
 const orderBounds = new Map();
 function orderSymbol(food,x,size) {
-  const excluded=food.startsWith('!');
-  const [id,variant]=(excluded?food.slice(1):food).split(':');
+  const [id,variant]=food.split(':');
   const symbol=id==='double'?'doubleFish':menu[id].icon;
   if(!orderBounds.has(symbol)) {
     const sample=document.createElementNS(scene.namespaceURI,'g');
@@ -329,11 +328,9 @@ function orderSymbol(food,x,size) {
   const scale=size/(Math.max(box.width,box.height)+5);
   const color=menu[id]?.variants?.[variant]||'#fff5de';
   const n=rank(menu[id]?.upgrade||id);
-  const r=size*.43;
   const gold=n?`<circle r="${size*.46}" fill="none" stroke="#ffb830" stroke-width="${.8+n*.35}"/>${use('star',size*.33,-size*.33,size*.014)}`:'';
-  const slash=excluded?`<path d="M-${r} ${r}L${r} -${r}" stroke="#fff" stroke-width="6"/><path d="M-${r} ${r}L${r} -${r}" stroke="#d5162f" stroke-width="3.8"/>`:'';
   return `<g data-food="${food}" transform="translate(${x} 0)" color="${color}">${gold}
-    <g transform="scale(${scale}) translate(${-box.x-box.width/2} ${-box.y-box.height/2})">${use(symbol)}</g>${slash}</g>`;
+    <g transform="scale(${scale}) translate(${-box.x-box.width/2} ${-box.y-box.height/2})">${use(symbol)}</g></g>`;
 }
 function orderIcons(s) {
   const wrapIndex=s.order.findIndex(food=>dishOf(food)==='wrap');
@@ -342,7 +339,7 @@ function orderIcons(s) {
   return s.order.map((food,i)=>{
     let x=0,y=-5,contents;
     if(i===wrapIndex) {
-      const parts=food.split(':');
+      const parts=clean(food).split(':');
       const step=Math.min(120/parts.length,others?39:49);
       const h=others?37:55;
       if(others) y=-22;
@@ -493,6 +490,21 @@ function point(event) {
 }
 const targetAt = e => document.elementFromPoint(e.clientX, e.clientY)?.dataset.testid || '';
 const activePens = new Set();
+// 交餐只在拖动时扩大判定，不用透明大按钮盖住金币。缅因猫的两个位置都参与比较。
+function dropTarget(p) {
+  if(p.y>=60 && p.y<=365 && p.x>=175 && p.x<=777) {
+    let best=-1, distance=Infinity;
+    state.seats.forEach((seat,i)=>{
+      const index=seat?.reserved??i, guest=state.seats[index];
+      if(!guest?.order||guest.leaving||guest.bill||guest.reveal>state.now) return;
+      const d=Math.abs(p.x-seatX(i));
+      if(d<distance) {best=index;distance=d;}
+    });
+    if(best>=0) return 'customer-'+best;
+  }
+  const screen=p.matrixTransform(scene.getScreenCTM());
+  return targetAt({clientX:screen.x,clientY:screen.y});
+}
 function cancelGesture() {
   gesture = null;
   $('drag').replaceChildren();
@@ -533,7 +545,7 @@ function move(e) {
   const p = point(e);
   const dx = p.x - g.start.x, dy = p.y - g.start.y;
   if (g.pressure != null) g.pressure = Math.max(g.pressure, e.pressure);
-  if (Math.hypot(dx, dy) > (profile.pen?3:9)) g.moved = true;
+  if (Math.hypot(dx, dy) > (g.pressure!==null?10:14)) g.moved = true;
   if (g.source === 'fish-spit') {
     if (!g.cut && dy >= equipment.knife.stroke && dy > Math.abs(dx) && p.x < 164) {
       g.cut = true;
@@ -547,9 +559,11 @@ function move(e) {
   if (strokeKitchen(g,p,e) || !g.moved) return;
   const icon = dragIcon(g.source);
   if (!icon) return;
-  if (!$('drag').firstChild) $('drag').innerHTML = `<g color="${icon==='milk'?'#fff9df':menu.gummy.variants[snackMap[g.source]?.split(':')[1]]||'#ff779a'}">${use(icon,0,profile.pen?-8:-34,1.18)}</g>`;
+  // 图标中心贴近指尖，高亮和松手共用这一个落点。
+  p.y-=(g.pressure!==null||profile.pen)?2:6;
+  if (!$('drag').firstChild) $('drag').innerHTML = `<g color="${icon==='milk'?'#fff9df':menu.gummy.variants[snackMap[g.source]?.split(':')[1]]||'#ff779a'}">${use(icon,0,0,1.18)}</g>`;
   $('drag').setAttribute('transform', `translate(${p.x} ${p.y})`);
-  const dest = targetAt(e);
+  const dest=g.drop=dropTarget(p);
   $('hits').querySelector('.drop')?.classList.remove('drop');
   if (dest !== g.source && (isBlender(dest) && icon==='milk' || dest.startsWith('wrap-board') || dest.startsWith('warmer-slot') || dest==='trash' || dest === 'wrap-bag' || dest.startsWith('customer-')))
     hit(dest)?.classList.add('drop');
@@ -560,7 +574,7 @@ function up(e) {
   const g = gesture;
   if (!g || g.id !== e.pointerId) return;
   move(e);
-  const target = targetAt(e);
+  const target = g.drop??targetAt(e);
   cancelGesture();
   if (!$('panel').hidden) {
     if(g.source===target && !g.moved) uiAction(target);

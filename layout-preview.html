@@ -310,19 +310,12 @@ aside{display:none}
 <g transform="translate(261 119)">
  <use xlink:href="#order"/>
  <rect x="-38" y="20" width="84" height="6" rx="3" fill="#76c572" stroke="none"/>
- <g data-testid="order-0" aria-label="鱼鱼卷，加薯条，不要芝士">
-  <use xlink:href="#wrap" transform="translate(-43 -8) scale(.54)"/>
-  <rect x="-22" y="-30" width="81" height="40" rx="14" fill="#fff0c9" stroke="#e5ad60" stroke-width="1.5"/>
-  <g data-testid="order-0-add-fries">
-   <path d="M-16-10h11m-5.5-5.5v11" stroke="#447638" stroke-width="3.6"/>
-   <use xlink:href="#fries" transform="translate(9 -10) scale(.405)"/>
-  </g>
-  <g data-testid="order-0-no-cheese" transform="translate(40 -10)">
-   <use xlink:href="#cheese" transform="translate(0 2) scale(.47 .52)"/>
-   <circle r="15" fill="none" stroke="#de2037" stroke-width="2.8"/>
-   <path d="M-10-10L10 10" stroke="#fff" stroke-width="6"/>
-   <path d="M-10-10L10 10" stroke="#de2037" stroke-width="4.5"/>
-  </g>
+ <g data-testid="order-0" aria-label="鱼鱼卷，加金枪鱼酱和薯条">
+  <rect x="-63" y="-31" width="126" height="43" rx="21" fill="#ffdfa3" stroke="#b75a25" stroke-width="2"/>
+  <use xlink:href="#wrap" transform="translate(-39 -9) scale(.35)"/>
+  <use xlink:href="#sauce" color="#f47970" transform="translate(0 -10) scale(.61)"/>
+  <use xlink:href="#fish" color="#ffe8bc" transform="translate(1 -5) scale(.48)"/>
+  <use data-testid="order-0-add-fries" xlink:href="#fries" transform="translate(39 -10) scale(.47)"/>
  </g>
  <use xlink:href="#ginger" transform="translate(0 114) scale(.98 1) rotate(-4)"/>
 </g>
@@ -379,15 +372,28 @@ aside{display:none}
 <use xlink:href="#feet" color="#b6b6cc" x="555" y="236"/>
 <use xlink:href="#feet" color="#fff8e6" x="702" y="236"/>
 <use xlink:href="#nuomi" transform="translate(1116 233) scale(.82)"/>
+<!-- 帮手头顶的冷却条 -->
+<g transform="translate(834 175)">
+ <rect x="-37" y="-7" width="74" height="14" rx="7" fill="#703e2c" stroke="#fff5cc" stroke-width="2"/>
+ <rect x="-34" y="-4" width="43" height="8" rx="4" fill="#ffbc52" stroke="none"/>
+</g>
+<g transform="translate(925 175)">
+ <rect x="-37" y="-7" width="74" height="14" rx="7" fill="#703e2c" stroke="#fff5cc" stroke-width="2"/>
+ <rect x="-34" y="-4" width="68" height="8" rx="4" fill="#90d593" stroke="none"/>
+</g>
+<g transform="translate(1016 175)">
+ <rect x="-37" y="-7" width="74" height="14" rx="7" fill="#703e2c" stroke="#fff5cc" stroke-width="2"/>
+ <rect x="-34" y="-4" width="26" height="8" rx="4" fill="#ffbc52" stroke="none"/>
+</g>
+<rect x="1055" y="111" width="118" height="22" rx="10" fill="#883d25" stroke="none"/>
+<text x="1114" y="127" style="fill:white;font-size:14px">糯米可以下厨了</text>
 <!-- 糯米亲自下厨，独立于糯米本体 -->
 <g transform="translate(1114 335)">
  <rect x="-57" y="-25" width="114" height="56" rx="20" fill="#a45226"/>
  <rect x="-57" y="-29" width="114" height="55" rx="20" fill="url(#gold)"/>
  <rect x="-51" y="-23" width="102" height="42" rx="15" fill="#9c3d29" stroke="#fff0a9" stroke-width="2"/>
- <text y="-4" style="fill:#fff8df;font-size:14px">糯米</text>
- <text y="13" style="fill:#fff8df;font-size:16px">亲自下厨</text>
- <use xlink:href="#star" transform="translate(-28 -10) scale(.56)"/>
- <use xlink:href="#star" transform="translate(28 -10) scale(.56)"/>
+ <text y="-5" style="fill:#fff8df;font-size:14px">糯米亲自下厨</text>
+ <text id="chefTimer" data-testid="cooldown-chef" y="13" style="fill:#fff2ab;font-size:14px">余2次</text>
 </g>
 <!-- 收钱碟和保温台 -->
 <defs>
@@ -628,7 +634,7 @@ aside{display:none}
  </g>
 </g>
 <!-- 五格炭火烤架 -->
-<g transform="translate(508 401) scale(1.069 1)" data-testid="grill">
+<g transform="translate(508 401) scale(.938 1)" data-testid="grill">
  <rect x="13" y="169" width="278" height="30" rx="10" fill="#70382b"/>
  <rect width="305" height="191" rx="17" fill="url(#coral)"/>
  <rect width="305" height="152" rx="15" fill="#99514a"/>
@@ -687,7 +693,7 @@ aside{display:none}
   <use xlink:href="#milk" color="#fffbe7" transform="translate(0 41) scale(.87 .83)"/>
  </g>
 </defs>
-<g transform="translate(841 396)" data-testid="drink-machine">
+<g transform="translate(801 396) scale(1.303 1)" data-testid="drink-machine">
  <rect x="0" y="2" width="129" height="202" rx="16" fill="#74578e"/>
  <rect width="129" height="199" rx="15" fill="url(#violet)"/>
  <g transform="translate(33 30)">
@@ -764,6 +770,9 @@ aside{display:none}
  <rect x="10" y="138" width="79" height="55" rx="14" fill="url(#cream)"/>
  <rect x="109" y="138" width="79" height="55" rx="14" fill="url(#cream)"/>
  <use xlink:href="#fries" transform="translate(49 164) scale(.62)"/>
+ <rect x="12" y="140" width="75" height="52" rx="12" fill="#ffc23d33" stroke="#ffdc55" stroke-width="5"/>
+ <circle cx="22" cy="150" r="10" fill="#943b19" stroke="white" stroke-width="2"/>
+ <path d="M17 150l4 4 7-8" stroke="white" fill="none"/>
  <use xlink:href="#prawn" transform="translate(148 166) rotate(18) scale(.65)"/>
 </g>
 <!-- 沿木台前缘的反光 -->
@@ -949,17 +958,17 @@ aside{display:none}
  <rect data-testid="topping-cheese" aria-label="芝士片" x="308" y="411" width="56" height="168"/>
  <rect data-testid="topping-fries" aria-label="薯条格" x="374" y="411" width="56" height="168"/>
  <rect data-testid="topping-powder" aria-label="木天蓼粉" x="440" y="411" width="56" height="168"/>
- <rect data-testid="grill-slot-0" aria-label="烤架 1" x="511" y="407" width="56" height="170"/>
- <rect data-testid="grill-slot-1" aria-label="烤架 2" x="577" y="407" width="56" height="170"/>
- <rect data-testid="grill-slot-2" aria-label="烤架 3" x="643" y="407" width="56" height="170"/>
- <rect data-testid="grill-slot-3" aria-label="烤架 4" x="709" y="407" width="56" height="170"/>
- <rect data-testid="grill-slot-4" aria-label="烤架 5" x="775" y="407" width="56" height="170"/>
- <rect data-testid="drink-milk" aria-label="按住接羊奶" x="846" y="398" width="56" height="56"/>
- <rect data-testid="blender-cup" aria-label="搅拌杯" x="912" y="398" width="56" height="56"/>
- <rect data-testid="blender" aria-label="搅拌键" x="912" y="464" width="56" height="56"/>
- <rect data-testid="drink-fill" aria-label="一键接满" x="846" y="464" width="56" height="56"/>
- <rect data-testid="drink-outlet-0" aria-label="出奶口 1" x="846" y="530" width="56" height="64"/>
- <rect data-testid="drink-outlet-1" aria-label="出奶口 2" x="912" y="530" width="56" height="64"/>
+ <rect data-testid="grill-slot-0" aria-label="烤架 1" x="511" y="407" width="48" height="170"/>
+ <rect data-testid="grill-slot-1" aria-label="烤架 2" x="569" y="407" width="48" height="170"/>
+ <rect data-testid="grill-slot-2" aria-label="烤架 3" x="627" y="407" width="48" height="170"/>
+ <rect data-testid="grill-slot-3" aria-label="烤架 4" x="685" y="407" width="48" height="170"/>
+ <rect data-testid="grill-slot-4" aria-label="烤架 5" x="743" y="407" width="48" height="170"/>
+ <rect data-testid="drink-milk" aria-label="按住接羊奶" x="806" y="398" width="76" height="56"/>
+ <rect data-testid="blender-cup" aria-label="搅拌杯" x="892" y="398" width="76" height="56"/>
+ <rect data-testid="blender" aria-label="搅拌键" x="892" y="464" width="76" height="56"/>
+ <rect data-testid="drink-fill" aria-label="一键接满" x="806" y="464" width="76" height="56"/>
+ <rect data-testid="drink-outlet-0" aria-label="出奶口 1" x="806" y="530" width="76" height="64"/>
+ <rect data-testid="drink-outlet-1" aria-label="出奶口 2" x="892" y="530" width="76" height="64"/>
  <rect data-testid="fryer-basket-0" aria-label="炸篮 1" x="982" y="409" width="56" height="120"/>
  <rect data-testid="fryer-basket-1" aria-label="炸篮 2" x="1048" y="409" width="56" height="120"/>
  <rect data-testid="fryer-basket-2" aria-label="炸篮 3" x="1114" y="409" width="56" height="120"/>

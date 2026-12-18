@@ -18,7 +18,7 @@ function retrofit() {
   planDay(state.day);
   const k=state.k;
   for(const [key,size] of Object.entries({boards:units.board,grill:units.grill,fryer:units.fryer,
-    drink:units.drink,coffee:units.drink,warmer:units.warmer})) {
+    drink:units.drink,coffee:units.coffee,warmer:units.warmer})) {
     while(k[key].length<size) k[key].push(null);
   }
   while(state.seats.length<level.seats) state.seats.push(null);
@@ -29,6 +29,8 @@ function retrofit() {
 function detail(id) {
   const u=upgrades[id],current=rank(id),n=current+1;
   if(u.slot) return current?'可随时换搭':u.desc;
+  if(current>=u.max && id==='grill') return '自动翻面 · 永不变焦';
+  if(current>=u.max && id==='coffee') return '免拉花 · 双杯同时做';
   if(current>=u.max) return id==='knife'?`自动削鱼 · 每 ${value(id).autoInterval} 秒一份`:'已经满级';
   const a=u.effect(current),b=u.effect(n);
   const change=(get,unit='')=>`${get(a)} → ${get(b)}${unit?' '+unit:''}`;
@@ -49,13 +51,14 @@ function detail(id) {
     case 'bread': return '补货 '+seconds('refill')+'（更快）'+bonus;
     case 'fryer': return `油炸用时 ${faster()}<br>薯条格 ${change(v=>v.bin,'份')}${bonus}`;
     case 'grill': return '烤串用时 '+faster()+bonus;
-    case 'drink': return '饮品用时 '+faster()+bonus;
+    case 'drink': return '接奶与搅拌 '+faster()+bonus;
+    case 'coffee': return '出咖啡 '+change(v=>(menu.latte.time*v.speed).toFixed(1),'秒')+'（更快）'+bonus;
     case 'blender': return b.auto?'手动 → 自动搅拌（不用再按住）':'顺滑容错 '+seconds('window')+'（越长越好做）';
     case 'snack': return '每次抓取 '+change(v=>v.batch,'份')+'（拿得更多）'+bonus;
     case 'warmer': return b.duration===Infinity?`保热 ${Math.round(recipes.warm*a.duration)} 秒 → 永久保温`:
       '保热 '+change(v=>Math.round(recipes.warm*v.duration),'秒')+'（更久）'+bonus;
     case 'seats': return '耐心加成 '+change(v=>percent(v.patience))+(n===5?' · 多一个座位':'（等得更久）');
-    case 'sign': return '每天额外来客 '+change(v=>v,'位');
+    case 'sign': return '额外来客 '+change(v=>v,'位')+'，超上限每位改加 '+Math.round(orderRates.overflowTip*100)+'% 小费';
     case 'music': return '小费加成 '+change(percent)+'（赚得更多）';
     case 'bell': return '每天连击保护 '+change(v=>v,'次');
     case 'heater': return '羊奶和拿铁额外保热 '+change(v=>v,'秒');
@@ -83,7 +86,7 @@ function openPanel(type,title,html) {
 }
 let tab='equipment', pageNo=0;
 const shopIcons={
-  fish:'spindle',knife:'slices',bread:'flatbread',fryer:'fries',grill:'skewer',drink:'milk',blender:'shake',snack:'cookies',warmer:'warmerIcon',
+  fish:'spindle',knife:'slices',bread:'flatbread',fryer:'fries',grill:'skewer',drink:'milk',coffee:'latte',blender:'shake',snack:'cookies',warmer:'warmerIcon',
   apprentice:'ginger',cashier:'tabbyCat',waiter:'cow',chef:'nuomi',
   seats:'catTree',sign:'litSign',music:'musicBox',bell:'fishChime',heater:'radiator',time:'shopClock',
   cream:'cakeShop',midnight:'nightBowl',sakura:'cherryBlossom',snow:'snowCabin',beach:'beachStand'

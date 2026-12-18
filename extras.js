@@ -171,7 +171,7 @@ function publicState() {
     duration:level.duration,event:level.event,goals:level.goals,arrivals:level.arrivals,
     upgrades:Object.fromEntries(Object.keys(upgrades).map(id=>[id,rank(id)])),
     customers:state.seats.map((s,i)=>s?.order?{...s,seat:i}:null).filter(Boolean),
-    seats:state.seats,devices,trayCount:trayCount(),friesCount:k.fries.length,counterCoins:state.seats.map(s=>s?.payment||null),
+    seats:state.seats,devices,cooldowns:cooldowns(),trayCount:trayCount(),friesCount:k.fries.length,counterCoins:state.seats.map(s=>s?.payment||null),
     cheats:profile.cheats,unlocked:Object.keys(menu).filter(openFood),combo:state.combo,served:state.served,
     settings:{music:profile.music,sound:profile.sound,pen:profile.pen},wear:profile.wear,seen:profile.seen,cards:profile.cards,result:state.result});
 }
