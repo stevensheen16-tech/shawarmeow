@@ -43,8 +43,9 @@ function planDay(day) {
     return list.find((_,i)=>(cursor-=weights[i])<=0)||list.at(-1);
   };
   if(debut[0]==='kitten') debut.unshift('calico');
+  const pickSauce=()=>weighted(['tuna','chicken']);
   function wrap(style) {
-    const parts=['wrap',weighted(['tuna','chicken'])];
+    const parts=['wrap',pickSauce()];
     const extras=[...toppings];
     const hard=rules.wraps || style==='picky' || style==='secret';
     if(extras.length && (hard || random()<Math.min(orderRates.toppingMax,day*orderRates.toppingStep))) {
@@ -99,5 +100,46 @@ function planDay(day) {
       order.push(dish(hot?pick(['milk','latte']):weighted(pool)));
     }
     level.arrivals.push({at,cat,order});
+  }
+  guaranteeDebuts(day,debut.length,dish,pickSauce);
+}
+
+// 开店前几单就能遇到新品。按顾客计数，同一单点两份只算一位。
+function guaranteeDebuts(day,debutCount,dish,pickSauce) {
+  const specials=[];
+  for(const id of level.unlock) {
+    const item=menu[id];
+    if(item?.day!==day) continue;
+    // 鱼鱼卷由两种首日酱料覆盖。薯条则分别保证单卖和卷内配料。
+    if(['side','drink','snack'].includes(item.kind)) {
+      specials.push({matches:food=>dishOf(food)===id, make:()=>dish(id)});
+    }
+    if(item.kind==='sauce'||item.topping) {
+      specials.push({
+        matches:food=>dishOf(food)==='wrap'&&food.split(':').includes(id),
+        make:()=>item.kind==='sauce'?'wrap:'+id:`wrap:${pickSauce()}:${id}`
+      });
+    }
+  }
+  if(!specials.length) return;
+  const early=level.arrivals.slice(0,Math.max(6,debutCount+2*specials.length));
+  const reserved=new Set();
+  const missing=[];
+  for(const special of specials) {
+    const found=early.filter(guest=>guest.order.some(special.matches)).slice(0,2);
+    found.forEach(guest=>reserved.add(guest));
+    for(let n=found.length;n<2;n++) missing.push(special);
+  }
+  // 不动新品订单和首次登场的特殊顾客。优先让口味随和的猫尝鲜。
+  const flexible=guest=>!customers[guest.cat].style||guest.cat==='ginger';
+  for(const special of missing) {
+    const guest=early.find(g=>!reserved.has(g)&&flexible(g))||
+      early.find((g,i)=>i>=debutCount&&!reserved.has(g));
+    if(!guest) break;
+    if(!flexible(guest)) guest.cat='calico';
+    const food=special.make();
+    const index=dishOf(food)==='wrap'?0:guest.order.length-1;
+    guest.order[index]=food;
+    reserved.add(guest);
   }
 }

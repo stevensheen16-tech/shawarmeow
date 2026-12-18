@@ -233,6 +233,15 @@ document.getElementById('art').innerHTML = `
 <ellipse cy="-12" rx="17" ry="8" stroke-width="2" fill="url(#gold)"/>
  <ellipse cy="-14" rx="13" ry="5" fill="#ffdb45" stroke="#fff799" stroke-width="2"/>
  </g>
+ <g id="warmerIcon" stroke-width="5">
+   <rect x="-59" y="-23" width="118" height="71" rx="15" fill="#cb6a3b"/>
+   <rect x="-59" y="-30" width="118" height="63" rx="14" fill="#fff0c1"/>
+   <rect x="-49" y="-20" width="44" height="43" rx="8" fill="#ffbd62" stroke-width="4"/>
+   <rect x="5" y="-20" width="44" height="43" rx="8" fill="#ffbd62" stroke-width="4"/>
+   <path d="M-28-8c-15-16 14-23 0-43M0-8c-15-16 14-23 0-49M28-8c-15-16 14-23 0-43" stroke="#fffbe2" stroke-width="13" fill="none"/>
+   <path d="M-28-8c-15-16 14-23 0-43M0-8c-15-16 14-23 0-49M28-8c-15-16 14-23 0-43" stroke="#be4421" stroke-width="6" fill="none"/>
+   <path d="M25 41h14" stroke="#ffea84"/>
+ </g>
  <g id="steam" fill="none" stroke="#fff9d9" stroke-width="4">
   <path d="M-10 0c-8-10 7-9 0-18M0-4c-9-11 9-13 0-23M10 0c-8-10 7-9 0-18"/>
  </g>

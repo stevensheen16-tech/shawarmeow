@@ -300,23 +300,55 @@ function perform(g,target) {
   } else useKitchen(g,target);
 }
 
+// 每种图案只量一次。用实际轮廓居中，给杯把、竹签和描边留出空间。
+const orderBounds = new Map();
+function orderSymbol(food,x,size) {
+  const excluded=food.startsWith('!');
+  const [id,variant]=(excluded?food.slice(1):food).split(':');
+  const symbol=id==='double'?'doubleFish':menu[id].icon;
+  if(!orderBounds.has(symbol)) {
+    const sample=document.createElementNS(scene.namespaceURI,'g');
+    sample.innerHTML=use(symbol);
+    $('effects').append(sample);
+    const box=sample.getBBox();
+    sample.remove();
+    orderBounds.set(symbol,box);
+  }
+  const box=orderBounds.get(symbol);
+  const scale=size/(Math.max(box.width,box.height)+5);
+  const color=menu[id]?.variants?.[variant]||'#fff5de';
+  const n=rank(menu[id]?.upgrade||id);
+  const r=size*.43;
+  const gold=n?`<circle r="${size*.46}" fill="none" stroke="#ffb830" stroke-width="${.8+n*.35}"/>${use('star',size*.33,-size*.33,size*.014)}`:'';
+  const slash=excluded?`<path d="M-${r} ${r}L${r} -${r}" stroke="#fff" stroke-width="6"/><path d="M-${r} ${r}L${r} -${r}" stroke="#d5162f" stroke-width="3.8"/>`:'';
+  return `<g data-food="${food}" transform="translate(${x} 0)" color="${color}">${gold}
+    <g transform="scale(${scale}) translate(${-box.x-box.width/2} ${-box.y-box.height/2})">${use(symbol)}</g>${slash}</g>`;
+}
 function orderIcons(s) {
-  const hasWrap=dishOf(s.order[0])==='wrap';
+  const wrapIndex=s.order.findIndex(food=>dishOf(food)==='wrap');
+  const others=s.order.length-Number(wrapIndex>=0);
+  const tick='<path d="M-10 0L-3 7L11-8" stroke="white" stroke-width="9" fill="none"/><path d="M-10 0L-3 7L11-8" stroke="#31723f" stroke-width="5" fill="none"/>';
   return s.order.map((food,i)=>{
-    const main=i===0&&hasWrap;
-    const row=hasWrap?Number(i>0):Math.floor(i/2);
-    const count=main?1:hasWrap?s.order.length-1:Math.min(2,s.order.length-2*row);
-    const col=hasWrap?Math.max(0,i-1):i%2;
-    const x=(col-(count-1)/2)*Math.min(55,124/count);
-    const tall=s.order.length<=(hasWrap?1:2);
-    const y=tall?-5:row?12:-22;
-    const parts=main?food.split(':'):[food];
-    const w=Math.min(125/parts.length,tall?49:34);
-    const contents=parts.map((id,j)=>{
-      const dx=(j-(parts.length-1)/2)*w;
-      return icon(id.replace('!',''),dx,0,w)+(id.startsWith('!')?`<path d="M${dx-12} 13l24-26" stroke="#da1928" stroke-width="5"/>`:'');
-    }).join('');
-    return `<g transform="translate(${x} ${y})">${contents}${s.done.includes(i)?'<path d="M-12 0L-3 9L14-10" stroke="white" stroke-width="10" fill="none"/><path d="M-12 0L-3 9L14-10" stroke="#327b38" stroke-width="6" fill="none"/>':''}</g>`;
+    let x=0,y=-5,contents;
+    if(i===wrapIndex) {
+      const parts=food.split(':');
+      const step=Math.min(120/parts.length,others?39:49);
+      const h=others?37:55;
+      if(others) y=-22;
+      contents=`<rect class="wrap-pill" x="-64" y="${-h/2}" width="128" height="${h}" rx="${h/2}" fill="#ffdfa3" stroke="#b75a25" stroke-width="2"/>`+
+        parts.map((part,j)=>orderSymbol(part,(j-(parts.length-1)/2)*step,Math.min(h-6,step-3))).join('');
+    } else {
+      // 有卷时其余菜独占第二行，没有卷时每行最多两样。
+      const row=wrapIndex>=0?1:Math.floor(i/2);
+      const count=wrapIndex>=0?others:Math.min(2,others-2*row);
+      const col=wrapIndex>=0?i-Number(i>wrapIndex):i%2;
+      const tall=wrapIndex<0&&others<=2;
+      x=(col-(count-1)/2)*Math.min(60,126/count);
+      if(!tall) y=row?16:-22;
+      contents=orderSymbol(food,0,tall?52:32);
+    }
+    const done=s.done.includes(i);
+    return `<g transform="translate(${x} ${y})"><g opacity="${done ? .3 : 1}">${contents}</g>${done?tick:''}</g>`;
   }).join('');
 }
 function introCard(id) {
@@ -324,7 +356,10 @@ function introCard(id) {
   return `<g data-testid="intro-${id}"><text y="-15">${cat.name}</text>
     <text y="7" style="font-size:12px" textLength="115" lengthAdjust="spacingAndGlyphs">${cat.trait}</text></g>`;
 }
+const portrait=window.matchMedia("(orientation:portrait)");
 function renderSeats() {
+  // 竖屏时整张台面隐藏，浏览器量不到图标尺寸。转回横屏再画。
+  if(portrait.matches) return;
   state.seats.forEach((s, i) => {
     const visitor = $('visitor' + i);
     const wide=s?.cat&&customers[s.cat].slots===2;
@@ -335,7 +370,7 @@ function renderSeats() {
       $('plate'+i).setAttribute('transform',`translate(${center} 0)`);
     }
     const plate = $('plate' + i);
-    const signature = JSON.stringify([s?.id, s?.reserved,hidden, s?.intro > state.now, s?.done, s?.leaving, s?.payment]);
+    const signature = JSON.stringify([s?.id, s?.reserved, s?.order, hidden, s?.intro > state.now, s?.done, s?.leaving, s?.payment]);
     if (visitor.dataset.signature !== signature) {
       const animate = s?.id != null && visitor.dataset.customer !== String(s.id);
       visitor.dataset.signature = signature;
@@ -349,11 +384,14 @@ function renderSeats() {
         plate.innerHTML += use('payout', 0, 335);
       } else if (s?.order) {
         visitor.innerHTML = `<g class="${s.leaving ? 'angry' : animate ? 'enter' : ''}">
-          <g opacity="${hidden?0:1}" transform="translate(0 119)" data-testid="order-${i}">
-            <rect x="-68" y="-43" width="136" height="86" rx="21" fill="#fffcf1"/>${s.intro > state.now ? introCard(s.cat) : orderIcons(s)}
-            <rect id="patience${i}" x="-38" y="32" height="6" rx="3" stroke="none"/>
-          </g><g class="${s.roll?'rolling':''}">${use(s.cat,0,s.cat==='kitten'?250:233,wide?1.18:s.cat==='kitten'?.74:1)}</g>
+          <g class="${s.roll?'rolling':''}">${use(s.cat,0,s.cat==='kitten'?250:233,wide?1.18:s.cat==='kitten'?.74:1)}</g>
           ${s.leaving ? '<path d="M-34 210l18 9m32 0 18-9" stroke="#b43225" stroke-width="5"/>' : ''}
+        </g>
+        <g opacity="${hidden||s.leaving?0:1}" transform="translate(0 118)" data-testid="order-${i}">
+          <rect x="-69" y="-45" width="138" height="90" rx="21" fill="#fffcf1"/>
+          ${s.intro > state.now ? introCard(s.cat) : orderIcons(s)}
+          <rect x="-42.5" y="35" width="85" height="6" rx="3" stroke="none" fill="#efdcc1"/>
+          <rect id="patience${i}" x="-42.5" y="35" height="6" rx="3" stroke="none"/>
         </g>`;
         plate.innerHTML += `<use href="#feet" y="236" color="${customers[s.cat].paws||customers[s.cat].coat}"/>`;
       }

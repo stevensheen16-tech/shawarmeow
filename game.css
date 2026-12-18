@@ -74,6 +74,8 @@ button:disabled {background:#e2d5cd;color:#67554b; box-shadow:inset 0 2px white,
 .product {background:#fff8efcf;border-radius:1.1em;text-align:left;padding:.6em;min-height:5.1em;gap:.48em;border:2px solid white}
 .product svg {width:3em;height:3em;flex-shrink:0}
 .product b {font-size:.9em}
+.recommend {display:inline-block;padding:.12em .54em;margin-right:.4em;border-radius:1em;
+  font-size:.85em;background:#a33b17;color:#fff9e5;white-space:nowrap}
 .product small {display:block;font-size:.74em;margin-top:.3em}
 .buy {margin-left:auto;padding:.25em;font-size:.85em;min-height:3em;flex-shrink:0}
 .gold {border-color:#e3a234;background:#fff2c6}

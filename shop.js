@@ -34,7 +34,7 @@ function detail(id) {
   const faster=`用时减少 ${Math.round((1-v.speed)*100)}%`;
   const text={
     fish:`${v.capacity} 份，${v.roast?.toFixed(1)} 秒烤好`,
-    knife:`一刀 ${Math.round(v.normal*100)}%，划 ${v.stroke} 像素`,
+    knife:n<6?`一刀能削下整份鱼肉的 ${Math.round(v.normal*100)}%`:n===6?'轻划一下':`一刀削满一份，比最初少划 ${Math.round(100*(1-v.stroke/upgrades.knife.effect(0).stroke))}%`,
     bread:`${v.refill?.toFixed(1)} 秒补货`,
     fryer:`${faster}，存 ${v.bin} 份`,grill:faster,drink:faster,
     blender:`最佳时段 ${v.window?.toFixed(1)} 秒`,
@@ -72,10 +72,10 @@ function shop(category=tab,page=pageNo) {
   const cards=ids.slice(page*6,page*6+6).map(id=>{
     const u=upgrades[id],n=rank(id),cost=costOf(id),owned=n>=u.max;
     const on=u.slot&&profile.wear[u.slot]===id;
-    const pic=u.slot==='hat'?`<g transform="translate(0 45)">${hats[id]}</g>`:u.slot==='clothes'?`<g transform="translate(0 -49)">${clothes[id]}</g>`:u.food?icon(u.food,0,0,106):use(({fish:'spindle',knife:'slices',bread:'flatbread',fryer:'fries',grill:'skewer',drink:'milk',blender:'shake',snack:'cookies',warmer:'steam',apprentice:'ginger',cashier:'tabbyCat',waiter:'cow',chef:'nuomi'})[id]||'star',0,id==='fish'?-50:0,id==='fish'?.23:1);
+    const pic=u.slot==='hat'?`<g transform="translate(0 45)">${hats[id]}</g>`:u.slot==='clothes'?`<g transform="translate(0 -49)">${clothes[id]}</g>`:u.food?icon(u.food,0,0,106):use(({fish:'spindle',knife:'slices',bread:'flatbread',fryer:'fries',grill:'skewer',drink:'milk',blender:'shake',snack:'cookies',warmer:'warmerIcon',apprentice:'ginger',cashier:'tabbyCat',waiter:'cow',chef:'nuomi'})[id]||'star',0,id==='fish'?-50:0,id==='fish'?.23:1);
     const label=owned?(u.slot?on?'使用中':'换上':'满级'):cost+' 金';
     return `<div class="product ${owned?'gold':''}">${illustration(pic)}
-      <div><b>${id===best?'荐 · ':''}${u.name} ${u.slot?'':n+'/'+u.max}</b><small>${detail(id)}</small></div>
+      <div><b>${id===best?'<span class="recommend">推荐</span>':''}${u.name} ${u.slot?'':n+'/'+u.max}</b><small>${detail(id)}</small></div>
       ${button('shop-upgrade-'+id,label,'buy',owned?!u.slot||on:!canBuy(cost))}</div>`;
   }).join('');
   openPanel('shop','升级商店',`<div class="summary">${level.rules.name?level.rules.name+' · '+level.rules.note+'　':''}金币 ${profile.coins}　${best?'推荐 · '+upgrades[best].name+'（'+tabs[upgrades[best].tab]+'）':'全部满级'}</div>
