@@ -315,10 +315,16 @@ function useKitchen(g,target) {
   if(item?.phase!=='ready') return;
   if(id.startsWith('fryer-basket') && item.food==='fries') {
     if(!tap && target!=='topping-fries') return message('轻点炸篮或拖进薯条格');
-    const count=Math.min(units.bin-k.fries.length,recipes.batch);
+    const remaining=item.remaining??recipes.batch;
+    const count=Math.min(units.bin-k.fries.length,remaining);
     if(count<=0) return message('薯条格满啦');
     sound('place');
     for(let j=0;j<count;j++) k.fries.push(ready('fries',item.at));
+    if(count<remaining) {
+      // 保留原篮和出锅时间，余下的薯条仍按原来的时间变焦。
+      item.remaining=remaining-count;
+      return message('薯条格满啦');
+    }
   } else if(isBlender(target) && item.food==='milk' && !k.blender) {
     if(k.drink.some(d=>d?.phase==='auto')) return message('先等羊奶接满');
     if(effect.blender.auto) sound('blend');
@@ -372,7 +378,8 @@ function drawKitchen() {
       const phase=item.phase;
       art+=`<g class="${phase}">${icon(item.food,x,y,grill?123:63)}</g>`;
       const left=Math.ceil(item.end-state.now);
-      const text=phase==='burnt'?'焦了':phase==='flip'?'翻面':phase==='ready'?'出锅':state.now<item.start?'裹粉':left+'秒';
+      const readyLabel=item.remaining?'剩'+item.remaining+'份':'出锅';
+      const text=phase==='burnt'?'焦了':phase==='flip'?'翻面':phase==='ready'?readyLabel:state.now<item.start?'裹粉':left+'秒';
       art+=tag(x,grill?562:512,text,phase==='ready'?'#356238':phase==='flip'?'#b23822':'#613329');
     });
   }
