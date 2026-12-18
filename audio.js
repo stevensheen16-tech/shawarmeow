@@ -41,7 +41,15 @@ const cafeAudio = (() => {
     [43, [53,59,62], [0,0,0,0,0,67,71,74]]
   ];
 
-  let ctx, effects, noise, band, timer;
+  // 整曲 RMS 约 -34.2 dBFS，提高 14.2 dB 后约为 -20 dBFS。
+  const masterGain = 10 ** (14.2/20);
+  // 按各音效从起音到尾音的整段 RMS 单独校准，目标 -14 dBFS。
+  const cueTrimDb = {
+    open:0, meow:0.4, coin:-2.1, ding:-0.5, chop:0, place:1.6, sauce:2.4,
+    wrap:9.4, fry:5.4, turn:-2.7, flip:2.4, ready:-1.7, oops:3.5,
+    pour:6.9, blend:4.8, fizz:4.6, upgrade:-2.7, star1:-1.7, star2:-2.2, star3:-3
+  };
+  let ctx, mix, effects, noise, band, timer;
   const lastCue = new Map();
   const hz = pitch => 440 * 2 ** ((pitch-69)/12);
 
@@ -52,6 +60,21 @@ const cafeAudio = (() => {
     return gain;
   }
 
+  // 混音后统一软限幅。普通信号保持线性，超过 0.6 的峰值平滑收敛到 0.88。
+  function masterBus() {
+    const limiter=ctx.createWaveShaper();
+    const curve=new Float32Array(8193);
+    const headroom=4, knee=0.60, ceiling=0.88;
+    for(let i=0;i<curve.length;i++) {
+      const x=(2*i/(curve.length-1)-1)*headroom;
+      const excess=Math.abs(x)-knee;
+      curve[i]=excess<=0 ? x : Math.sign(x)*(knee+(ceiling-knee)*Math.tanh(excess/(ceiling-knee)));
+    }
+    limiter.curve=curve;
+    limiter.connect(ctx.destination);
+    return bus(limiter,masterGain/headroom);
+  }
+
   // 只从玩家主动开始或继续营业的手势调用，兼容 iPad 音频中断后恢复。
   function init() {
     const Audio = window.AudioContext || window.webkitAudioContext;
@@ -59,7 +82,8 @@ const cafeAudio = (() => {
     try {
       if (!ctx || ctx.state === 'closed') {
         ctx = new Audio();
-        effects = bus(ctx.destination, 0.8);
+        mix = masterBus();
+        effects = bus(mix,1);
         noise = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
         const data = noise.getChannelData(0);
         for (let i=0; i<data.length; i++) data[i] = 2*Math.random()-1;
@@ -76,6 +100,10 @@ const cafeAudio = (() => {
     const gain = bus(output, 0);
     gain.gain.setValueAtTime(0, time);
     gain.gain.linearRampToValueAtTime(volume, time+attack);
+    // 短音效保留一小段主体，避免只把瞬间的尖峰放大。
+    if (output!==band) {
+      gain.gain.linearRampToValueAtTime(volume*0.42, time+length*0.38);
+    }
     gain.gain.exponentialRampToValueAtTime(0.0001, time+length);
     gain.gain.linearRampToValueAtTime(0, time+length+0.01);
     return gain;
@@ -150,7 +178,7 @@ const cafeAudio = (() => {
     if (!ctx || !profile.music || document.hidden) return;
     const mellow=['night','rain'].includes(level.event) || profile.wear.theme==='midnight';
     const beat=60/(mellow?84:98);
-    const channel=band=bus(ctx.destination,0);
+    const channel=band=bus(mix,0);
     channel.gain.linearRampToValueAtTime(0.56,ctx.currentTime+0.35);
     let step=Math.floor(state.now*2/beat);
     let next=ctx.currentTime+0.06;
@@ -177,7 +205,7 @@ const cafeAudio = (() => {
     stopMusic();
     if (!ctx) return;
     fadeOut(effects);
-    effects=bus(ctx.destination,0.8);
+    effects=bus(mix,1);
   }
 
   function cue(name) {
@@ -186,8 +214,9 @@ const cafeAudio = (() => {
     // 多个格子同时做好，只响一次。
     if (t-(lastCue.get(name)??-1)<0.09) return;
     lastCue.set(name,t);
+    const output=bus(effects,10 ** ((cueTrimDb[name]??0)/20));
     const ping=(freq,duration,volume,delay=0,end=freq,type='sine')=>
-      tone(effects,t+delay,freq,duration,volume,type,end);
+      tone(output,t+delay,freq,duration,volume,type,end);
     const notes=(pitches,gap,volume=0.12)=>pitches.forEach((n,i)=>ping(hz(n),0.32,volume,i*gap));
     switch(name) {
       case 'open': notes([72,76,79],0.083,0.085); break;
@@ -198,29 +227,29 @@ const cafeAudio = (() => {
       case 'coin': notes([88,95],0.065); ping(2640,0.15,0.03,0.066); break;
       case 'ding': notes([79,84],0.074,0.10); break;
       case 'chop':
-        brush(effects,t,0.14,0.17,3400);
+        brush(output,t,0.14,0.17,3400);
         ping(320,0.098,0.15,0.04,135,'triangle');
         break;
       case 'place': ping(308,0.105,0.103,0,177); break;
       case 'sauce': ping(510,0.115,0.09,0,820); ping(360,0.105,0.083,0.072,560); break;
       case 'wrap':
-        brush(effects,t,0.16,0.128,1650);
-        brush(effects,t+0.09,0.19,0.092,3100);
+        brush(output,t,0.16,0.128,1650);
+        brush(output,t+0.09,0.19,0.092,3100);
         break;
       case 'fry':
-        brush(effects,t,0.78,0.147,3900);
+        brush(output,t,0.78,0.147,3900);
         for (let i=0;i<5;i++) ping(530+i*91,0.047,0.045,tinyPop[i],260);
         break;
       case 'turn': notes([69,69],0.116,0.125); break;
-      case 'flip': brush(effects,t,0.32,0.14,2550); ping(405,0.15,0.116,0,188); break;
+      case 'flip': brush(output,t,0.32,0.14,2550); ping(405,0.15,0.116,0,188); break;
       case 'ready': notes([76,83],0.112); break;
       case 'oops': ping(415,0.24,0.10,0,235,'triangle'); break;
       case 'pour':
-        brush(effects,t,0.53,0.072,1100);
+        brush(output,t,0.53,0.072,1100);
         for(let i=0;i<4;i++) ping(320+i*54,0.11,0.058,i*0.096,480+i*65);
         break;
-      case 'blend': ping(118,0.55,0.085,0,330,'triangle'); brush(effects,t,0.52,0.058,580); break;
-      case 'fizz': ping(360,0.12,0.135,0,920); brush(effects,t+0.04,0.65,0.11,5000); break;
+      case 'blend': ping(118,0.55,0.085,0,330,'triangle'); brush(output,t,0.52,0.058,580); break;
+      case 'fizz': ping(360,0.12,0.135,0,920); brush(output,t+0.04,0.65,0.11,5000); break;
       case 'upgrade': notes([67,72,76,79],0.086,0.11); break;
       case 'star1': notes([72,76,79],0.16); break;
       case 'star2': notes([72,76,79,84],0.145); break;
