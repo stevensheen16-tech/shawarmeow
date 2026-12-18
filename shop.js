@@ -27,29 +27,49 @@ function retrofit() {
   render();
 }
 function detail(id) {
-  const u=upgrades[id],n=rank(id)+1;
-  if(n>u.max) return u.slot?'可随时换搭':'已经满级';
-  const v=u.effect(n);
-  if(u.tab==='dish') return `售价 +${Math.round((v-1)*100)}%${n===5?' · 金边，更受欢迎':''}`;
-  const faster=`用时减少 ${Math.round((1-v.speed)*100)}%`;
-  const text={
-    fish:`${v.capacity} 份，${v.roast?.toFixed(1)} 秒烤好`,
-    knife:n<6?`一刀能削下整份鱼肉的 ${Math.round(v.normal*100)}%`:n===6?'轻划一下':`一刀削满一份，比最初少划 ${Math.round(100*(1-v.stroke/upgrades.knife.effect(0).stroke))}%`,
-    bread:`${v.refill?.toFixed(1)} 秒补货`,
-    fryer:`${faster}，存 ${v.bin} 份`,grill:faster,drink:faster,
-    blender:`最佳时段 ${v.window?.toFixed(1)} 秒`,
-    snack:`一抓 ${v.batch} 份，余量留在罐口`,
-    warmer:`保持热度 ${Math.round(30*v.duration)} 秒`,
-    chef:`每次 ${v.duration} 秒，每天 ${v.times} 次`,
-    cashier:`每 ${v.wait?.toFixed(1)} 秒收钱，额外 +${n}`,
-    waiter:`每 ${v.wait?.toFixed(1)} 秒送一杯`,
-    apprentice:`每 ${v.wait?.toFixed(1)} 秒处理${['薯条','薯条和串'][n-1]||'全部小吃'}`
-  }[id]||u.desc;
+  const u=upgrades[id],current=rank(id),n=current+1;
+  if(u.slot) return current?'可随时换搭':u.desc;
+  if(current>=u.max) return id==='knife'?`自动削鱼 · 每 ${value(id).autoInterval} 秒一份`:'已经满级';
+  const a=u.effect(current),b=u.effect(n);
+  const change=(get,unit='')=>`${get(a)} → ${get(b)}${unit?' '+unit:''}`;
+  const percent=x=>Math.round((x-1)*1000)/10+'%';
+  const faster=()=>change(v=>Math.round(v.speed*100)+'%','（越短越快）');
+  const seconds=key=>change(v=>v[key].toFixed(1),'秒');
+  const wait=()=>current?`间隔 ${seconds('wait')}（越短越快）`:`未上岗 → 每 ${b.wait.toFixed(1)} 秒一次`;
   const mark=u.marks?.[n];
-  return mark?(n===10&&id==='warmer'?mark:text+' · '+mark):text;
+  const bonus=mark?' · '+mark:'';
+  if(u.tab==='dish') return '售价加成 '+change(percent)+(n===5?' · 金边，更受欢迎':'');
+  switch(id) {
+    case 'fish': return `烤好 ${seconds('roast')}（更快）<br>鱼柱 ${change(v=>v.capacity,'份')}`+
+      (a.trayCapacity!==b.trayCapacity?`，托盘 ${change(v=>v.trayCapacity,'份')}`:bonus);
+    case 'knife':
+      if(b.autoInterval) return `手动 → 自动削鱼（每 ${b.autoInterval} 秒一份）`;
+      if(n<=6) return '每刀削下一份的 '+change(v=>Math.round(v.normal*100)+'%')+bonus;
+      return '划动距离 '+change(v=>Math.round(v.stroke/u.effect(0).stroke*100)+'%')+'（更省力）';
+    case 'bread': return '补货 '+seconds('refill')+'（更快）'+bonus;
+    case 'fryer': return `油炸用时 ${faster()}<br>薯条格 ${change(v=>v.bin,'份')}${bonus}`;
+    case 'grill': return '烤串用时 '+faster()+bonus;
+    case 'drink': return '饮品用时 '+faster()+bonus;
+    case 'blender': return b.auto?'手动 → 自动搅拌（不用再按住）':'顺滑容错 '+seconds('window')+'（越长越好做）';
+    case 'snack': return '每次抓取 '+change(v=>v.batch,'份')+'（拿得更多）'+bonus;
+    case 'warmer': return b.duration===Infinity?`保热 ${Math.round(recipes.warm*a.duration)} 秒 → 永久保温`:
+      '保热 '+change(v=>Math.round(recipes.warm*v.duration),'秒')+'（更久）'+bonus;
+    case 'seats': return '耐心加成 '+change(v=>percent(v.patience))+(n===5?' · 多一个座位':'（等得更久）');
+    case 'sign': return '每天额外来客 '+change(v=>v,'位');
+    case 'music': return '小费加成 '+change(percent)+'（赚得更多）';
+    case 'bell': return '每天连击保护 '+change(v=>v,'次');
+    case 'heater': return '羊奶和拿铁额外保热 '+change(v=>v,'秒');
+    case 'time': return '每天额外营业 '+change(v=>v,'秒');
+    case 'chef': return `每次下厨 ${current?change(v=>v.duration,'秒'):'未上岗 → '+b.duration+' 秒'}`+
+      (a.times===b.times?`，每天 ${b.times} 次`:`，每天 ${change(v=>v.times,'次')}`);
+    case 'cashier': return wait()+'，每单多收 '+change(v=>v.bonus,'金');
+    case 'waiter': return '送餐 · '+wait();
+    case 'apprentice': return wait()+'，帮做'+(['薯条','薯条和串'][current]||'全部小吃');
+    default: return u.desc;
+  }
 }
 const button=(id,text,cls='',disabled=false)=>`<button type="button" data-testid="${id}" class="${cls}" ${disabled?'disabled':''}>${text}</button>`;
-const illustration=(content,box='-70 -70 140 140')=>`<svg viewBox="${box}" stroke="#663624" stroke-linecap="round" stroke-linejoin="round" stroke-width="3">${content}</svg>`;
+const illustration=(content,box='-70 -70 140 140')=>`<svg viewBox="${box}" color="#fff9df" stroke="#663624" stroke-linecap="round" stroke-linejoin="round" stroke-width="3">${content}</svg>`;
 const pager=(page,pages)=>pages>1?`<nav>${button('prev','上一页','light',page===0)}<b>${page+1} / ${pages}</b>${button('next','下一页','light',page+1>=pages)}</nav>`:'';
 function openPanel(type,title,html) {
   cafeAudio.stopMusic();
@@ -62,6 +82,12 @@ function openPanel(type,title,html) {
   $('window').innerHTML=`<header><h1>${title}</h1>${button('close','关闭','light')}</header>${html}`;
 }
 let tab='equipment', pageNo=0;
+const shopIcons={
+  fish:'spindle',knife:'slices',bread:'flatbread',fryer:'fries',grill:'skewer',drink:'milk',blender:'shake',snack:'cookies',warmer:'warmerIcon',
+  apprentice:'ginger',cashier:'tabbyCat',waiter:'cow',chef:'nuomi',
+  seats:'catTree',sign:'litSign',music:'musicBox',bell:'fishChime',heater:'radiator',time:'shopClock',
+  cream:'cakeShop',midnight:'nightBowl',sakura:'cherryBlossom',snow:'snowCabin',beach:'beachStand'
+};
 function shop(category=tab,page=pageNo) {
   tab=category;
   pageNo=page;
@@ -72,7 +98,7 @@ function shop(category=tab,page=pageNo) {
   const cards=ids.slice(page*6,page*6+6).map(id=>{
     const u=upgrades[id],n=rank(id),cost=costOf(id),owned=n>=u.max;
     const on=u.slot&&profile.wear[u.slot]===id;
-    const pic=u.slot==='hat'?`<g transform="translate(0 45)">${hats[id]}</g>`:u.slot==='clothes'?`<g transform="translate(0 -49)">${clothes[id]}</g>`:u.food?icon(u.food,0,0,106):use(({fish:'spindle',knife:'slices',bread:'flatbread',fryer:'fries',grill:'skewer',drink:'milk',blender:'shake',snack:'cookies',warmer:'warmerIcon',apprentice:'ginger',cashier:'tabbyCat',waiter:'cow',chef:'nuomi'})[id]||'star',0,id==='fish'?-50:0,id==='fish'?.23:1);
+    const pic=u.slot==='hat'?`<g transform="translate(0 45)">${hats[id]}</g>`:u.slot==='clothes'?`<g transform="translate(0 -49)">${clothes[id]}</g>`:u.food?icon(u.food,0,0,106):use(shopIcons[id],0,id==='fish'?-50:0,id==='fish'?.23:1);
     const label=owned?(u.slot?on?'使用中':'换上':'满级'):cost+' 金';
     return `<div class="product ${owned?'gold':''}">${illustration(pic)}
       <div><b>${id===best?'<span class="recommend">推荐</span>':''}${u.name} ${u.slot?'':n+'/'+u.max}</b><small>${detail(id)}</small></div>

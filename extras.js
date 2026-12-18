@@ -160,7 +160,7 @@ function publicState() {
   const describe=item=>item?{...item,temperature:temperature(item)}:null;
   const slots=(key,show=true)=>show?k[key].map(describe):[];
   const devices={
-    fish:{portions:state.portions,shaved:state.shaved,roastAt:state.roastAt,capacity:equipment.fish.capacity},
+    fish:{portions:state.portions,shaved:state.shaved,trayCount:trayCount(),trayCapacity:equipment.fish.trayCapacity,roastAt:state.roastAt,capacity:equipment.fish.capacity},
     knife:{...equipment.knife},bread:{remaining:state.bread,refillAt:state.breadAt},boards:k.boards,bag:describe(k.bag),
     fryer:slots('fryer',openFood('fries')),grill:slots('grill',openFood('skewer')),warmer:slots('warmer',openFood('fries')),
     drink:slots('drink',openFood('milk')),blender:describe(k.blender),coffee:slots('coffee',openFood('latte')),
@@ -171,7 +171,7 @@ function publicState() {
     duration:level.duration,event:level.event,goals:level.goals,arrivals:level.arrivals,
     upgrades:Object.fromEntries(Object.keys(upgrades).map(id=>[id,rank(id)])),
     customers:state.seats.map((s,i)=>s?.order?{...s,seat:i}:null).filter(Boolean),
-    seats:state.seats,devices,friesCount:k.fries.length,counterCoins:state.seats.map(s=>s?.payment||null),
+    seats:state.seats,devices,trayCount:trayCount(),friesCount:k.fries.length,counterCoins:state.seats.map(s=>s?.payment||null),
     cheats:profile.cheats,unlocked:Object.keys(menu).filter(openFood),combo:state.combo,served:state.served,
     settings:{music:profile.music,sound:profile.sound,pen:profile.pen},wear:profile.wear,seen:profile.seen,cards:profile.cards,result:state.result});
 }

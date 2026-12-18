@@ -29,6 +29,7 @@ const areas = {"pause": [12, 7, 62, 62],
   "grill-slot-3": [709, 407, 56, 170],
   "grill-slot-4": [775, 407, 56, 170],
   "drink-milk": [846, 398, 56, 56],
+  "blender-cup": [912, 398, 56, 56],
   "blender": [912, 464, 56, 56],
   "drink-fill": [846, 464, 56, 56],
   "drink-outlet-0": [846, 530, 56, 64],
@@ -168,13 +169,19 @@ const fixtures = {
  </g>
 </g>`,
   shake: `<g transform="translate(841 396)">
- <g transform="translate(99 0)" aria-label="带刀片的搅拌机">
+ <g id="blenderArt" data-phase="empty" transform="translate(99 0)" aria-label="带刀片的搅拌机">
   <path d="M12 18H20Q27 18 26 25L23 40Q22 46 11 46" stroke-width="7" fill="none"/>
   <path d="M12 18H20Q27 18 26 25L23 40Q22 46 11 46" stroke-width="2.5" stroke="#f4ecff" fill="none"/>
-  <path d="M-27 12H16L12 59H-18L-23 21L-30 16Z" fill="url(#glass)" stroke-width="2.6"/>
-  <path d="M-19 31Q-13 26-4 30T12 29L9 56H-15Z" fill="#ffacc1" stroke="none"/>
+  <path d="M-27 12H16L12 59H-18L-23 21L-30 16Z" fill="url(#glass)" fill-opacity=".4" stroke-width="2.6"/>
+  <g class="liquid" stroke="none">
+    <path d="M-21 24Q-12 20-4 24T13 23L10 56H-16Z" fill="currentColor"/>
+    <g class="froth" fill="none" stroke="white" stroke-width="2.5">
+      <path d="M-15 29Q-7 35 9 29M-11 36Q-5 40 5 36"/>
+      <circle cx="-12" cy="23" r="2" fill="white"/><circle cx="6" cy="26" r="1"/>
+    </g>
+    <use class="fruit" href="#berry" transform="translate(-4 29) scale(.67)"/>
+  </g>
   <path d="M-16 20L-14 34M9 22H5M9 28H6" stroke="white" stroke-width="3"/>
-  <use href="#berry" transform="translate(-5 28) scale(.52)"/>
   <path d="M-4 55V46M-4 46L-17 39L-12 48L-4 50L8 45L11 38L-4 46Z" fill="#fff" stroke="#3b3c50" stroke-width="2"/>
   <circle cx="-4" cy="47" r="3" fill="#ede9ff" stroke="#453b55" stroke-width="2"/>
   <rect x="-12" y="1" width="15" height="8" rx="4" fill="#715079" stroke-width="2"/>

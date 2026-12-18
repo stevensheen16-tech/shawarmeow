@@ -233,6 +233,90 @@ document.getElementById('art').innerHTML = `
 <ellipse cy="-12" rx="17" ry="8" stroke-width="2" fill="url(#gold)"/>
  <ellipse cy="-14" rx="13" ry="5" fill="#ffdb45" stroke="#fff799" stroke-width="2"/>
  </g>
+<!-- 店面升级与装修主题 -->
+<g stroke-width="5">
+ <g id="catTree" fill="#f3b66c" stroke-width="5">
+  <rect x="-36" y="-41" width="18" height="91" rx="5"/>
+  <path d="M-36-24l17-8m-17 21 17-8M-36 2l17-8" fill="none" stroke="#bd6533"/>
+  <rect x="-56" y="-53" width="76" height="17" rx="8" fill="#f58a65"/>
+  <path d="M-9 39V-6l8-18L15-12h15l16-12 7 18v45Z" fill="#ffdd98"/>
+  <path d="M5 39V19a17 17 0 0 1 34 0v20Z" fill="#a95537"/>
+  <rect x="-55" y="39" width="112" height="16" rx="8" fill="#f58a65"/>
+  <path d="M-48-36v26"/><circle cx="-48" cy="-6" r="8" fill="#f88ba1"/>
+ </g>
+ <g id="litSign" stroke-width="5">
+  <path d="M-40-26L0-55l40 29" fill="none"/>
+  <circle cy="-54" r="6" fill="#f7ad51"/>
+  <rect x="-59" y="-27" width="118" height="79" rx="18" fill="#ce5132"/>
+  <rect x="-47" y="-15" width="94" height="55" rx="10" fill="#ffeba2"/>
+  <use href="#fish" color="#ff9863" transform="translate(3 12) scale(1.8)"/>
+  <path d="M-40-21h80M-40 46h80" stroke="#fffbca" stroke-width="6" stroke-dasharray="1 15"/>
+ </g>
+ <g id="musicBox" stroke-width="5">
+  <path d="M-45 12L-52-31Q-52-42-42-42H21L32 9Z" fill="#df7555"/>
+  <path d="M-35 9L-40-29H10L15 9Z" fill="#ffcf9e"/>
+  <rect x="-50" y="3" width="100" height="51" rx="10" fill="#ed8eab"/>
+  <path d="M-48 18H47M50 28h10V12" fill="none"/>
+  <circle cx="59" cy="10" r="6" fill="#ffcf68"/>
+  <use href="#heart" transform="translate(0 34) scale(.9)"/>
+  <path d="M2-11v-35l40-11v35" fill="none" stroke="#fff7d2" stroke-width="14"/>
+  <path d="M2-11v-35l40-11v35M3-35l38-11" fill="none" stroke-width="7"/>
+  <ellipse cx="-8" cy="-11" rx="12" ry="9" fill="#ffce54"/><ellipse cx="32" cy="-21" rx="12" ry="9" fill="#ffce54"/>
+ </g>
+ <g id="fishChime" stroke-width="5">
+  <path d="M0-59v104" fill="none"/>
+  <path d="M-43-8Q-36-49 0-49T43-8Z" fill="#8cd9db"/>
+  <rect x="-47" y="-12" width="94" height="15" rx="7" fill="#ffce68"/>
+  <path d="M-28-24q4-9 14-11" fill="none" stroke="white"/>
+  <circle cy="10" r="7" fill="#f89963"/>
+  <use href="#fish" transform="translate(1 39) rotate(-14) scale(2)" color="#ff956a"/>
+ </g>
+ <g id="radiator" fill="#ffe6b1" stroke-width="5">
+  <path d="M-39 40v14m77-14v14M-50 4h-10v23h110" fill="none" stroke-width="9"/>
+  ${[-46,-22,2,26].map(x=>`<rect x="${x}" y="-23" width="21" height="68" rx="10" fill="#ffa270"/><path d="M${x+8}-11v36" stroke="#ffdeaa" stroke-width="4"/>`).join('')}
+  <path d="M-28-34q-8-6 0-13t0-13M0-34q-8-6 0-13t0-13M28-34q-8-6 0-13t0-13" fill="none" stroke="#ce4b25" stroke-width="6"/>
+ </g>
+ <g id="shopClock" stroke-width="5">
+  <path d="M-31 37l-9 15M31 37l9 15" stroke-width="10"/>
+  <path d="M-61-33q8-34 42-22L-31-24ZM61-33Q53-67 19-55L31-24Z" fill="#f56853"/>
+  <circle r="49" fill="#ffb748"/><circle r="37" fill="#fffadc"/>
+  <path d="M0-25V0l18 10" fill="none" stroke-width="7"/>
+  <circle r="6" fill="#f35441"/>
+ </g>
+ <g id="cakeShop" stroke-width="5">
+  <ellipse cy="40" rx="58" ry="14" fill="#f69eb0"/>
+  <rect x="-46" y="-10" width="92" height="52" rx="8" fill="#f6ae60"/>
+  <path d="M-43 24H43" stroke="#ffe9b6" stroke-width="10"/>
+  <path d="M-47-6Q-46-26-30-25Q-20-39 0-27Q21-39 31-23Q50-25 48-6V9Q39 26 31 7Q26-4 18 6Q9 23 0 5Q-7-4-14 7Q-28 25-32 5Q-44 16-47 5Z" fill="#fff7df"/>
+  <use href="#berry" transform="translate(0 -37) scale(1.26)"/>
+ </g>
+ <g id="nightBowl" stroke-width="5">
+  <rect x="-57" y="-57" width="114" height="114" rx="29" fill="#4a3c63"/>
+  <path d="M-18-44Q-24-15 2-22Q-16-1-35-16Q-51-39-18-44" fill="#ffdd70" stroke="none"/>
+  <path d="M4 12l37-48M19 15l27-38" stroke="#ffdfb5"/>
+  <path d="M-38 7h76Q32 43 0 43T-38 7Z" fill="#f97953" stroke="#ffedd2"/>
+  <path d="M-13 43H13M-28 18h55" stroke="#ffedd2"/>
+ </g>
+ <g id="cherryBlossom" stroke-width="4">
+  ${[0,72,144,216,288].map(a=>`<path transform="rotate(${a})" d="M0 8C-40-17-27-62-9-59L0-48L9-59C29-57 35-16 0 8Z" fill="#ffabc6" stroke="#a84959"/>`).join('')}
+  <circle r="15" fill="#ffdc63"/>
+ </g>
+ <g id="snowCabin" stroke-width="5">
+  <path d="M23-24v-27h16v40M-41-6L0-45 41-6v54h-82Z" fill="#d4553e"/>
+  <path d="M-57-8L0-57 57-8Q64 11 43 3L0-31-42 4Q-64 14-57-8Z" fill="#f0fbff"/>
+  <rect x="-29" y="9" width="23" height="22" rx="4" fill="#ffe888"/>
+  <path d="M5 46V14Q16-4 28 14V46" fill="#80b49a"/>
+  <path d="M-52 51Q-36 39-7 47T53 46" fill="none" stroke="white" stroke-width="10"/>
+ </g>
+ <g id="beachStand" stroke-width="5">
+  <circle cx="36" cy="-36" r="20" fill="#ffcc56"/>
+  <path d="M-53 22H52v24H-53Z" fill="#ffcf7d"/>
+  <path d="M-13-37L-2 24" stroke-width="8"/>
+  <path d="M-61 2Q-53-43-14-43Q20-47 40-15Q27-3 14-9Q0 4-20-3Q-40 10-61 2Z" fill="#ff8567"/>
+  <path d="M-14-43Q-28-29-20-3Q0 4 14-9Q6-35-14-43Z" fill="#fff9dc"/>
+  <path d="M-56 40q14 13 28 0t28 0t28 0t28 0v14H-56Z" fill="#79dce4" stroke="#367780"/>
+ </g>
+</g>
  <g id="warmerIcon" stroke-width="5">
    <rect x="-59" y="-23" width="118" height="71" rx="15" fill="#cb6a3b"/>
    <rect x="-59" y="-30" width="118" height="63" rx="14" fill="#fff0c1"/>
@@ -297,7 +381,7 @@ document.getElementById('art').innerHTML = `
  <g id="milk-nozzle">
   <path d="M-11 0V10H11V0" fill="url(#glass)"/>
   <path d="M-17 0H17" stroke="#5f3946" stroke-width="7"/>
-  <use xlink:href="#milk" color="#fffbe7" transform="translate(0 41) scale(.87 .83)"/>
+  <use xlink:href="#milk" color="transparent" opacity=".42" transform="translate(0 41) scale(.87 .83)"/>
  </g>
 
  <g id="flatbread">

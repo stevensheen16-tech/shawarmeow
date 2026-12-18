@@ -37,7 +37,7 @@ function icon(food, x=0, y=0, size=45) {
   const art = use(id === 'double' ? 'doubleFish' : menu[id].icon, id==='powder'?11:0, id==='powder'?17:0);
   const n=rank(menu[id]?.upgrade||id);
   const deco=n?`<circle r="${size*.46}" fill="none" stroke="#ffc040" stroke-width="${n*.6}"/>${use('star',size*.32,-size*.33,.28+n*.06)}`:'';
-  return `<g transform="translate(${x} ${y})">${deco}</g><g transform="translate(${x} ${y}) scale(${size/(scale[id]||73)})" color="${menu[id]?.variants?.[v]||'#ff779a'}">${art}</g>`;
+  return `<g transform="translate(${x} ${y})">${deco}</g><g transform="translate(${x} ${y}) scale(${size/(scale[id]||73)})" color="${id==='milk'?'#fff9df':menu[id]?.variants?.[v]||'#ff779a'}">${art}</g>`;
 }
 function tag(x,y,text,color='#743721',w=48) {
   return `<g transform="translate(${x} ${y})"><rect x="${-w/2}" y="-11" width="${w}" height="22" rx="10" stroke="none" fill="${color}"/><text y="5" style="font-size:14px;fill:white">${text}</text></g>`;
@@ -83,7 +83,7 @@ function stationSetup() {
     add(3,fixtures.milk,'drink-milk','drink-outlet-0');
     if(effect.drink.fill) add(0,fixtures.fill,'drink-fill');
     if(units.drink===2) add(0,fixtures.outlet,'drink-outlet-1');
-    if(openFood('shake')) add(7,fixtures.shake,'blender');
+    if(openFood('shake')) add(7,fixtures.shake,'blender-cup','blender');
   }
   if(openFood('latte')) {
     add(9,fixtures.latte,'coffee-cup-0');
@@ -143,11 +143,13 @@ function tickKitchen() {
     sound('ready');
   }
 }
+const isBlender=id=>id==='blender'||id==='blender-cup';
 function itemAt(id) {
   const k=state.k, i=indexOfSlot(id);
   if(id==='wrap-bag') return k.bag;
   if(id==='topping-fries') return k.fries[0];
-  if(id==='blender'||id==='fridge') return k[id];
+  if(isBlender(id)) return k.blender;
+  if(id==='fridge') return k.fridge;
   if(snackMap[id]) return k.snacks[id]?.left===0&&!k.snacks[id].held?null:ready(snackMap[id]);
   return k[id.split('-')[0]]?.[i];
 }
@@ -163,18 +165,26 @@ function consume(id) {
     if(!stock.left&&!stock.held) stock.end=state.now+snackStock.refill;
   } else if(id==='wrap-bag') k.bag=null;
   else if(id==='topping-fries') k.fries.shift();
-  else if(id==='blender'||id==='fridge') k[id]=null;
+  else if(isBlender(id)) k.blender=null;
+  else if(id==='fridge') k.fridge=null;
   else if(!snackMap[id]) k[id.split('-')[0]][indexOfSlot(id)]=null;
 }
 function pressKitchen(g) {
   const k=state.k, id=g.source, i=indexOfSlot(id);
   if(powerOff()&&/^(drink|coffee|blender)/.test(id)) return message('还没来电');
-  if(id.startsWith('drink-outlet') && !k.drink[i]) {
-    if(k.blender && k.blender.phase!=='ready') return message('先完成奶昔');
-    k.milkSelected=false;
+  if(id==='drink-milk'||(id.startsWith('drink-outlet')&&!k.drink[i])) {
+    if(k.blender && k.blender.phase!=='ready') {
+      g.blocked='先完成奶昔';
+      return;
+    }
+    g.outlet=id==='drink-milk'?k.drink.indexOf(null):i;
+    if(g.outlet<0) {
+      g.blocked='请先取走接好的羊奶';
+      return;
+    }
     g.hold='milk';
   }
-  if(id==='blender' && k.blender?.phase==='loaded') g.hold='shake';
+  if(isBlender(id) && k.blender?.phase==='loaded') g.hold='shake';
   if(g.hold) {
     sound(g.hold==='milk'?'pour':'blend');
     g.since=state.now;
@@ -219,6 +229,7 @@ function strokeKitchen(g,p,e) {
 function useKitchen(g,target) {
   const k=state.k,id=g.source,i=indexOfSlot(id), item=itemAt(id), tap=id===target&&!g.moved;
   if(powerOff()&&/^(drink|coffee|blender)/.test(id)) return message('前半场停电');
+  if(g.blocked) return message(g.blocked);
   if(tap&&snackChoices[id]?.length>1) {
     const choices=snackChoices[id].filter(openFood);
     const next=choices[(choices.indexOf(snackMap[id])+1)%choices.length];
@@ -245,13 +256,13 @@ function useKitchen(g,target) {
     }
     if(elapsed<g.time) return message('按住，变成绿色再松开');
     sound('ready');
-    if(g.hold==='milk') k.drink[i]=ready('milk');
+    if(g.hold==='milk') k.drink[g.outlet]=ready('milk');
     else k.blender=ready('shake');
     return;
   }
   if(target==='trash') {
     if(id.startsWith('wrap-board')) k.boards[boardIndex(id)]=null;
-    else if(id==='salmon-tray') state.shaved=0;
+    else if(id==='salmon-tray' && trayCount()) state.shaved--;
     else if(item) consume(id);
     return;
   }
@@ -301,18 +312,14 @@ function useKitchen(g,target) {
     else message('按住瓶子来回摇晃');
     return;
   }
-  if(tap && id==='drink-milk') {
-    if(k.blender&&k.blender.phase!=='ready') return message('先做好奶昔');
-    k.milkSelected=true;
-    return message('按住出奶口，变绿松手');
-  }
   if(item?.phase!=='ready') return;
   if(id.startsWith('fryer-basket') && item.food==='fries') {
-    if(target!=='topping-fries') return message('先倒入薯条格');
+    if(!tap && target!=='topping-fries') return message('轻点炸篮或拖进薯条格');
     const count=Math.min(units.bin-k.fries.length,recipes.batch);
-    if(!count) return message('薯条格满啦');
+    if(count<=0) return message('薯条格满啦');
+    sound('place');
     for(let j=0;j<count;j++) k.fries.push(ready('fries',item.at));
-  } else if(target==='blender' && item.food==='milk' && !k.blender) {
+  } else if(isBlender(target) && item.food==='milk' && !k.blender) {
     if(k.drink.some(d=>d?.phase==='auto')) return message('先等羊奶接满');
     if(effect.blender.auto) sound('blend');
     k.blender={food:'shake',phase:effect.blender.auto?'auto':'loaded',end:state.now+menu.shake.time*effect.drink.speed};
@@ -370,20 +377,25 @@ function drawKitchen() {
     });
   }
   if(openFood('milk')) {
-    if(k.milkSelected) art+=use('star',854,413,.68);
     k.drink.forEach((item,i)=>{
       if(item?.phase==='ready') paint(item,874+66*i,562);
       else if(item) art+=tag(874+66*i,565,'接奶');
     });
-    if(k.blender) {
-      if(k.blender.phase==='ready') paint(k.blender,940,490,58);
-      else art+=tag(939,435,'按住');
+    if(openFood('shake')) {
+      const mixing=gesture?.hold==='shake'||k.blender?.phase==='auto';
+      const phase=mixing?'mixing':k.blender?.phase||'empty';
+      const cup=$('blenderArt');
+      if(cup.dataset.phase!==phase) cup.dataset.phase=phase;
+      if(phase==='ready') {
+        const temp=temperature(k.blender);
+        art+=tag(956,443,tempLabel[temp],{hot:'#aa3622',warm:'#865013',cold:'#375575'}[temp],23);
+      }
     }
   }
   if(gesture?.hold) {
     const g=gesture, t=state.now-g.since;
-    const x=g.hold==='milk'?874+66*indexOfSlot(g.source):940;
-    const y=g.hold==='milk'?553:435;
+    const x=g.hold==='milk'?874+66*g.outlet:940;
+    const y=g.hold==='milk'?553:477;
     art+=tag(x,y,t>g.limit?'过头':t>=g.time?'松开':Math.round(t/g.time*100)+'%',t>=g.time&&t<=g.limit?'#276538':'#9a381c');
   }
   if(openFood('latte')) k.coffee.forEach((item,i)=>{
@@ -451,13 +463,14 @@ function kitchenHint(food) {
   if(location && !(dish==='fries'&&location.startsWith('fryer'))) return ['把'+menu[dish].name+'拖给顾客',location];
   if(dish==='fries' || dish==='prawn') {
     const i=k.fryer.findIndex(it=>it?.food===dish);
-    if(i>=0) return [dish==='fries'?'出锅后拖进薯条格':'出锅后拖给客人','fryer-basket-'+i];
+    if(i>=0) return [dish==='fries'?'炸好后点炸篮倒入薯条格':'出锅后拖给客人','fryer-basket-'+i];
     return k.selected===dish?['点空炸篮下锅']:['点炸锅下的'+menu[dish].name,'fryer-'+dish];
   }
   if(dish==='skewer') return ['点烤架放串，记得翻面'];
   if(dish==='latte') return ['点咖啡机，出杯后画爪印'];
   if(dish==='orange') return ['点冰箱拿瓶，摇晃再点开盖'];
+  if(dish==='shake'&&k.blender?.phase==='auto') return ['等奶昔搅好','blender-cup'];
   if(dish==='shake'&&k.blender) return ['按住搅拌，变绿松手','blender'];
-  if(dish==='shake'&&k.drink.some(Boolean)) return ['拖羊奶到搅拌键','blender'];
+  if(dish==='shake'&&k.drink.some(Boolean)) return ['把羊奶拖进搅拌杯','blender-cup'];
   return ['按住出奶口，变绿松开','drink-outlet-0'];
 }

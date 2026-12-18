@@ -21,7 +21,7 @@ let profile=initialProfile();
 function newDay() {
   return {
     day: level.day, time: 0, next: 0, seats: Array(level.seats).fill(null),
-    nextHelp:{}, chefUntil:0,uses:0,saves:0,k:freshKitchen(), now:0, portions: equipment.fish.capacity, shaved: 0, roastAt: 0,
+    nextHelp:{}, chefUntil:0,uses:0,saves:0,k:freshKitchen(), now:0, portions: equipment.fish.capacity, shaved: 0, autoSliceElapsed: 0, roastAt: 0,
     bread: equipment.bread.capacity, breadAt: 0, sales: 0, tips: 0, costs: 0,
     combo: 0, bestCombo: 0, served: 0, errors: 0, missed: 0, result: null
   };
@@ -206,7 +206,13 @@ function update(seconds) {
   if(!profile.cheats.pauseTime) state.time = Math.min(level.duration, state.time + seconds);
   const now = state.time;
   const closing = now >= level.duration;
+  const interval=equipment.knife.autoInterval;
   if (!state.portions && state.now >= state.roastAt) state.portions = equipment.fish.capacity;
+  if (!closing && interval && state.portions && trayCount()<equipment.fish.trayCapacity) {
+    // 烤制和盘满期间不累计自动削鱼时间。
+    state.autoSliceElapsed=(state.autoSliceElapsed||0)+Math.min(seconds,state.now-state.roastAt);
+    if(state.autoSliceElapsed>=interval) slice();
+  } else state.autoSliceElapsed=0;
   if (!state.bread && state.now >= state.breadAt) state.bread = equipment.bread.capacity;
   state.seats.forEach((s, i) => {
     if (!s || s.payment || s.reserved!=null) return;
@@ -251,13 +257,18 @@ function frame(now) {
   }
   requestAnimationFrame(frame);
 }
+// 沿用旧存档的 shaved，整数是盘中整份数，小数是下一份的削鱼进度。
+const trayCount=()=>Math.floor(state.shaved);
 function slice(pressure) {
-  if (!state.portions || state.shaved >= 1) return;
+  const count=trayCount();
+  if(count>=equipment.fish.trayCapacity) return message('盘子满了');
+  if(!state.portions) return message('等鱼烤好再削');
   const k = equipment.knife;
   const amount = pressure == null ? k.normal : k.light + Math.max(0, Math.min(1, pressure)) * (k.maximum - k.light);
   sound('chop');
-  state.shaved = Math.min(1, state.shaved + amount);
-  if (state.shaved >= 1 && --state.portions === 0) state.roastAt = state.now + equipment.fish.roast;
+  state.autoSliceElapsed=0;
+  state.shaved=Math.min(count+1,state.shaved+amount);
+  if(trayCount()>count && --state.portions===0) state.roastAt=state.now+equipment.fish.roast;
 }
 function perform(g,target) {
   const {source,moved}=g;
@@ -272,7 +283,7 @@ function perform(g,target) {
   } else if(source==='salmon-tray'&&onBoard&&b&&!b.rolled&&b.fish<(level.day>=recipes.doubleDay?2:1)&&state.shaved>=1) {
     sound('place');
     b.fish++;
-    state.shaved=0;
+    state.shaved--;
   } else if(source.startsWith('sauce-')&&onBoard&&b?.fish&&!b.rolled) {
     sound('sauce');
     b.sauce=source.slice(6);
@@ -423,6 +434,7 @@ function guide() {
   if(board.rolled) return ['把卷好的饼拖进纸袋','wrap-bag'];
   if(!board.fish || (parts.includes('double')&&board.fish<2)) {
     if(state.shaved>=1) return ['把盘里的鱼肉拖到饼皮上','salmon-tray'];
+    if(state.portions && equipment.knife.autoInterval) return ['自动削鱼中，也可以手动划','fish-spit'];
     return [state.portions?state.shaved?'再往下划，削满一份':'在左边鱼柱上往下划':'等鱼烤好再削','fish-spit'];
   }
   if(board.sauce!==sauce) return ['把'+menu[sauce].name+'的酱拖到饼上','sauce-'+sauce];
@@ -459,11 +471,15 @@ function render() {
     if (focus) hit(focus)?.classList.add('next');
   }
   $('roast').style.opacity = state.portions ? 1 : .23;
-  $('stock').textContent = state.portions ? `已削 ${Math.round(state.shaved * 100)}% · 余${state.portions}份` :
+  const count=trayCount(), limit=equipment.fish.trayCapacity;
+  const progress=state.shaved-count;
+  const status=equipment.knife.autoInterval?'自动削鱼':progress?`已削 ${Math.floor(progress*100)}%`:'烤鱼柱';
+  $('stock').textContent = state.portions ? `${status} · 余${state.portions}份` :
     `烤制中 ${Math.ceil(state.roastAt - state.now)} 秒`;
   draw('supply', Array.from({ length: state.bread }, (_, n) =>
     `<use href="#flatbread" transform="translate(0 ${-12 - n * 12}) scale(.92 .56)"/>`).join(''));
-  draw('tray', state.shaved ? use('slices', 0, 488, .65 + state.shaved * .5) : '');
+  const slices=Array.from({length:count},(_,i)=>use('slices',(i-(count-1)/2)*Math.min(30,80/count),484,.84)).join('');
+  draw('tray',slices+tag(0,517,`已存 ${count}/${limit} 份`,count===limit?'#98451e':'#743622',100));
   drawBoards();
   drawKitchen();
 }
@@ -521,8 +537,8 @@ function move(e) {
   if (g.source === 'fish-spit') {
     if (!g.cut && dy >= equipment.knife.stroke && dy > Math.abs(dx) && p.x < 164) {
       g.cut = true;
-      slice(g.pressure);
       notice = null;
+      slice(g.pressure);
       render();
       save();
     }
@@ -531,11 +547,11 @@ function move(e) {
   if (strokeKitchen(g,p,e) || !g.moved) return;
   const icon = dragIcon(g.source);
   if (!icon) return;
-  if (!$('drag').firstChild) $('drag').innerHTML = `<g color="${menu.gummy.variants[snackMap[g.source]?.split(':')[1]]||'#ff779a'}">${use(icon,0,profile.pen?-8:-34,1.18)}</g>`;
+  if (!$('drag').firstChild) $('drag').innerHTML = `<g color="${icon==='milk'?'#fff9df':menu.gummy.variants[snackMap[g.source]?.split(':')[1]]||'#ff779a'}">${use(icon,0,profile.pen?-8:-34,1.18)}</g>`;
   $('drag').setAttribute('transform', `translate(${p.x} ${p.y})`);
   const dest = targetAt(e);
   $('hits').querySelector('.drop')?.classList.remove('drop');
-  if (dest !== g.source && (dest.startsWith('wrap-board') || dest.startsWith('warmer-slot') || dest==='trash' || dest === 'wrap-bag' || dest.startsWith('customer-')))
+  if (dest !== g.source && (isBlender(dest) && icon==='milk' || dest.startsWith('wrap-board') || dest.startsWith('warmer-slot') || dest==='trash' || dest === 'wrap-bag' || dest.startsWith('customer-')))
     hit(dest)?.classList.add('drop');
 }
 
@@ -550,6 +566,7 @@ function up(e) {
     if(g.source===target && !g.moved) uiAction(target);
     return;
   }
+  if(g.cut) return;
   notice = null;
   if (target.startsWith('counter-coins-') && target === g.source) collect(Number(target.slice(14)));
   else if (mode === 'playing') perform(g,target);

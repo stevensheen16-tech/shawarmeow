@@ -87,7 +87,7 @@ function assist() {
     if(id==='waiter') {
       for(const source of ['drink-outlet-0','drink-outlet-1','blender','fridge','coffee-cup-0','coffee-cup-1',...k.warmer.map((_,i)=>'warmer-slot-'+i)]) {
         const item=itemAt(source);
-        if(gesture?.source===source||item?.phase!=='ready'||menu[dishOf(item.food)].kind!=='drink') continue;
+        if((source==='blender'&&isBlender(gesture?.source))||gesture?.source===source||item?.phase!=='ready'||menu[dishOf(item.food)].kind!=='drink') continue;
         if(item.food==='milk' && (k.blender?.phase==='loaded'||gesture?.hold==='shake')) continue;
         const target=helpWanted(item.food);
         if(target>=0 && !(customers[state.seats[target].cat].style==='hot'&&temperature(item)!=='hot')) {

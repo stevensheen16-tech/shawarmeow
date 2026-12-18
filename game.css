@@ -21,6 +21,14 @@ text { font:700 16px "PingFang SC","Noto Sans CJK SC",sans-serif; text-anchor:mi
 #drag { filter:drop-shadow(0 7px 4px #59251366) }
 .enter { animation:arrive .62s ease-out }
 .angry { animation:leave .7s ease-in forwards }
+#blenderArt .liquid {color:#fffbe7}
+#blenderArt[data-phase=empty] .liquid, #blenderArt .fruit, #blenderArt .froth {display:none}
+#blenderArt[data-phase=ready] .liquid {color:#ff7b9e}
+#blenderArt[data-phase=ready] .fruit {display:inline}
+#blenderArt[data-phase=mixing] .liquid {animation:blendColor .7s ease-in-out infinite alternate}
+#blenderArt[data-phase=mixing] .froth {display:inline;animation:swirl .35s ease-in-out infinite alternate}
+@keyframes blendColor {to {color:#ff96b0}}
+@keyframes swirl {from {transform:translate(-2px,3px)} to {transform:translate(2px,-3px)}}
 .stand .turn { transform-origin:0 0; animation:turn 3s ease-in-out infinite }
 .paused * { animation-play-state:paused !important }
 #balance.jump { animation:bump .36s; transform-box:fill-box; transform-origin:center }
