@@ -140,7 +140,7 @@ function serveDrink() {
   const drinks=sources.filter(source=>{
     const item=itemAt(source);
     if((source==='blender'&&isBlender(gesture?.source))||gesture?.source===source||item?.phase!=='ready'||menu[dishOf(item.food)].kind!=='drink') return false;
-    return item.food!=='milk'||!(k.blender?.phase==='loaded'||gesture?.hold==='shake');
+    return item.food!=='milk'||!(k.blender?.phase==='loaded'||holdingShake());
   });
   if(!drinks.length) return;
   const seats=urgentSeats();

@@ -373,15 +373,25 @@ document.getElementById('art').innerHTML = `
  </g>
  <g id="leaf" stroke-width="2"><path d="M0 0Q-25-1-22-35Q6-29 0 0Z" fill="#93bd50"/><path d="M0 0L-15-24" stroke="#5b7e34"/></g>
 
- <g id="drink-key">
-  <rect x="-27" y="-23" width="54" height="50" rx="14" fill="#684273" stroke-width="2.5"/>
-  <rect x="-27" y="-27" width="54" height="48" rx="14" fill="currentColor" stroke-width="2.5"/>
-  <path d="M-20-17Q-19-22-11-22H13" fill="none" stroke="white" opacity=".83" stroke-width="3"/>
+ <g id="drink-key" stroke-width="2.5">
+  <rect x="-36" y="-22" width="72" height="49" rx="15" fill="#795185"/>
+  <rect x="-36" y="-27" width="72" height="49" rx="15" fill="currentColor"/>
+  <path d="M-29-16Q-27-22-19-22H15" fill="none" stroke="#fff" opacity=".85" stroke-width="3"/>
  </g>
- <g id="milk-nozzle">
-  <path d="M-11 0V10H11V0" fill="url(#glass)"/>
-  <path d="M-17 0H17" stroke="#5f3946" stroke-width="7"/>
-  <use xlink:href="#milk" color="transparent" opacity=".42" transform="translate(0 41) scale(.87 .83)"/>
+ <g id="milk-nozzle" stroke-width="2.5">
+  <rect x="-37" y="-2" width="74" height="66" rx="11" fill="#79577a"/>
+  <path d="M-31 43V12Q-31 6-24 6H24Q31 6 31 12V43" fill="#946d91" stroke="none"/>
+  <path d="M-10 3L-7 12H7L10 3" fill="url(#glass)"/>
+  <rect x="-17" y="-2" width="34" height="8" rx="4" fill="url(#cream)"/>
+  <rect x="-36" y="59" width="72" height="8" rx="4" fill="url(#violet)"/>
+  <path d="M-28 63H-20M20 63H28" stroke="#fff3fa" stroke-width="2"/>
+ </g>
+ <g id="milk-glass" stroke-width="2.5">
+  <path d="M-20 21H20L16 55Q16 59 11 59H-11Q-16 59-16 55Z" fill="url(#glass)" fill-opacity=".55"/>
+  <path d="M-18 23H18L14 54Q14 57 10 57H-10Q-14 57-14 54Z" stroke="none" fill="currentColor"/>
+  <ellipse cy="21" rx="20" ry="4.5" fill="currentColor" stroke="#492e39"/>
+  <path d="M-14 29L-12 43" stroke="white" fill="none"/>
+  <use href="#paw" transform="translate(1 42) scale(.6)" color="#d87456"/>
  </g>
 
  <g id="flatbread">

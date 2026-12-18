@@ -150,53 +150,49 @@ const fixtures = {
  <rect x="109" y="138" width="79" height="55" rx="14" fill="url(#cream)"/>
  <use href="#prawn" transform="translate(148 166) rotate(18) scale(.65)"/>
 </g>`,
-  milk: `<g transform="translate(801 396) scale(1.303 1)" data-testid="drink-machine">
- <rect x="0" y="2" width="129" height="202" rx="16" fill="#74578e"/>
- <rect width="129" height="199" rx="15" fill="url(#violet)"/>
- <g transform="translate(33 30)">
+  milk: `<g data-testid="drink-machine">
+ <rect x="801" y="397" width="172" height="206" rx="19" fill="#70517d"/>
+ <rect x="801" y="392" width="172" height="208" rx="19" fill="url(#violet)"/>
+ <path d="M887 409V509M815 524H959" fill="none" stroke="#8a659c" stroke-width="2"/>
+ <g transform="translate(844 426)">
   <use href="#drink-key" color="#fff0cd"/>
-  <path d="M-7-4Q-11-15 0-19Q11-8 6-3Q0 3-7-4Z" fill="#fff" stroke-width="2"/>
-  <text y="15" style="font-size:16px">羊奶</text>
+  <path d="M0-20C-2-17-8-11-8-7A8 8 0 0 0 8-7C8-11 2-17 0-20Z" fill="#fff" stroke-width="2"/>
+  <path d="M-4-8Q-5-5-2-4" fill="none" stroke="#8ec6d4" stroke-width="2"/>
+  <text y="17" style="font-size:17px">羊奶</text>
  </g>
- <rect x="5" y="128" width="119" height="67" rx="11" fill="#826389" stroke-width="2.5"/>
- <use href="#milk-nozzle" x="33" y="128"/>
- <rect y="192" width="129" height="11" rx="5" fill="url(#violet)" stroke-width="2.5"/>
+ <use href="#milk-nozzle" x="844" y="530"/>
 </g>`,
-  fill: `<g transform="translate(801 396) scale(1.303 1)">
- <g transform="translate(33 96)">
-  <use href="#drink-key" color="#ffdc7b"/>
-  <text y="-5">一键</text><text y="13">接满</text>
- </g>
+  fill: `<g transform="translate(844 492)">
+ <use href="#drink-key" color="#ffda79"/>
+ <text y="-5" style="font-size:17px">一键</text>
+ <text y="14" style="font-size:17px">接满</text>
 </g>`,
-  shake: `<g transform="translate(801 396) scale(1.303 1)">
- <g id="blenderArt" data-phase="empty" transform="translate(99 0)" aria-label="带刀片的搅拌机">
-  <path d="M12 18H20Q27 18 26 25L23 40Q22 46 11 46" stroke-width="7" fill="none"/>
-  <path d="M12 18H20Q27 18 26 25L23 40Q22 46 11 46" stroke-width="2.5" stroke="#f4ecff" fill="none"/>
-  <path d="M-27 12H16L12 59H-18L-23 21L-30 16Z" fill="url(#glass)" fill-opacity=".4" stroke-width="2.6"/>
-  <g class="liquid" stroke="none">
-    <path d="M-21 24Q-12 20-4 24T13 23L10 56H-16Z" fill="currentColor"/>
-    <g class="froth" fill="none" stroke="white" stroke-width="2.5">
-      <path d="M-15 29Q-7 35 9 29M-11 36Q-5 40 5 36"/>
-      <circle cx="-12" cy="23" r="2" fill="white"/><circle cx="6" cy="26" r="1"/>
-    </g>
-    <use class="fruit" href="#berry" transform="translate(-4 29) scale(.67)"/>
+  shake: `<g id="blenderArt" data-phase="empty" transform="translate(930 398)" aria-label="带刀片的搅拌机" stroke-width="2.5">
+ <path d="M15 18H26Q32 18 30 25L27 37Q26 42 14 42" stroke-width="8" fill="none"/>
+ <path d="M15 18H26Q32 18 30 25L27 37Q26 42 14 42" stroke-width="3" stroke="#fff0db" fill="none"/>
+ <path d="M-33 12H20L15 51Q15 54 11 54H-18Q-22 54-22 50L-27 21Z" fill="url(#glass)" fill-opacity=".62"/>
+ <g class="liquid" stroke="none">
+  <path d="M-25 22Q-16 18-5 22T17 21L13 51Q13 52 10 52H-18Q-20 52-20 50Z" fill="currentColor"/>
+  <g class="froth" fill="none" stroke="white" stroke-width="2.5">
+   <path d="M-16 26Q-6 32 9 26M-11 33Q-6 37 5 33"/>
+   <circle cx="-12" cy="22" r="2" fill="white"/><circle cx="6" cy="23" r="1"/>
   </g>
-  <path d="M-16 20L-14 34M9 22H5M9 28H6" stroke="white" stroke-width="3"/>
-  <path d="M-4 55V46M-4 46L-17 39L-12 48L-4 50L8 45L11 38L-4 46Z" fill="#fff" stroke="#3b3c50" stroke-width="2"/>
-  <circle cx="-4" cy="47" r="3" fill="#ede9ff" stroke="#453b55" stroke-width="2"/>
-  <rect x="-12" y="1" width="15" height="8" rx="4" fill="#715079" stroke-width="2"/>
-  <rect x="-26" y="6" width="45" height="9" rx="4" fill="url(#violet)" stroke-width="2.5"/>
-  <path d="M-18 58H12L19 69H-25Z" fill="#4b435b"/>
-  <path d="M-29 78Q-29 64-17 64H16Q27 64 27 78L29 116Q29 124 20 124H-22Q-30 124-30 116Z" fill="#8e6daa" stroke-width="2.5"/>
-  <rect x="-24" y="74" width="47" height="43" rx="13" fill="#9e3d58" stroke-width="2"/>
-  <rect x="-24" y="71" width="47" height="41" rx="13" fill="url(#pink)" stroke-width="2"/>
-  <path d="M-10 83Q-6 74 8 81L4 78M10 80V85H5M9 86Q2 92-7 88" stroke="#773547" stroke-width="2.1" fill="none"/>
-  <text x="-1" y="105" style="font-size:16px">搅拌</text>
+  <use class="fruit" href="#berry" transform="translate(-4 29) scale(.72)"/>
+ </g>
+ <path d="M-21 19L-19 32M12 21H8M11 28H9" stroke="white" stroke-width="3"/>
+ <path d="M-4 53V44M-4 44L-18 37L-14 46L-4 48L8 43L10 36L-4 44Z" fill="#fff" stroke="#44364b" stroke-width="2"/>
+ <circle cx="-4" cy="45" r="3" fill="#f8e8ff" stroke="#453b55" stroke-width="2"/>
+ <rect x="-13" y="1" width="18" height="8" rx="4" fill="#805480"/>
+ <rect x="-31" y="6" width="53" height="9" rx="4" fill="url(#pink)"/>
+ <path d="M-21 55H15L23 67H-27Z" fill="#70517d"/>
+ <path d="M-16 60H10" stroke="#bfaad9"/>
+ <g transform="translate(0 94)">
+  <use href="#drink-key" color="#ff9eaa"/>
+  <path d="M-11-9A12 7 0 0 1 10-13L6-17M10-13V-18M11-8A12 7 0 0 1-10-4L-6 0M-10-4V1" stroke="#773547" fill="none"/>
+  <text y="17" style="font-size:17px">搅拌</text>
  </g>
 </g>`,
-  outlet: `<g transform="translate(801 396) scale(1.303 1)">
- <use href="#milk-nozzle" x="99" y="128"/>
-</g>`,
+  outlet: `<use href="#milk-nozzle" x="930" y="530"/>`,
   latte: `<g transform="translate(625 623)" data-testid="coffee-machine">
  <rect x="8" y="149" width="122" height="24" rx="7" fill="#734035"/>
  <rect y="9" width="138" height="155" rx="18" fill="url(#coral)"/>

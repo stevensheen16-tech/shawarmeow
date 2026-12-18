@@ -506,6 +506,10 @@ function dropTarget(p) {
   return targetAt({clientX:screen.x,clientY:screen.y});
 }
 function cancelGesture() {
+  drinkHolds.clear();
+  clearDrag();
+}
+function clearDrag() {
   gesture = null;
   $('drag').replaceChildren();
   $('hits').querySelector('.drop')?.classList.remove('drop');
@@ -527,6 +531,9 @@ function down(e) {
   } else if (activePens.size || gesture) return;
   const source = targetAt(e);
   if (!source) return;
+  // 多指仅用于饮料机。按住一个键时，还可以接奶、搅拌或拖走另一杯。
+  if (drinkHolds.size && !isBlender(source) && !source.startsWith('drink-')) return;
+  if (isBlender(source) && holdingShake()) return;
   if (!e.target.closest('button') && !(mode==='ready'&&source==='nuomi-home')) {
     if (mode !== 'playing' && !(mode === 'closing' && source.startsWith('counter-coins-'))) return;
     if (!hit(source)) return;
@@ -537,7 +544,13 @@ function down(e) {
   e.target.setPointerCapture(e.pointerId);
   gesture = { source, id: e.pointerId, start: point(e), moved: false,
     pressure: e.pointerType === 'pen' ? e.pressure : null };
-  if(mode==='playing') pressKitchen(gesture);
+  if(mode==='playing') {
+    pressKitchen(gesture);
+    if(gesture.hold) {
+      drinkHolds.set(e.pointerId,gesture);
+      gesture=null;
+    }
+  }
 }
 function move(e) {
   const g = gesture;
@@ -571,11 +584,12 @@ function move(e) {
 
 function up(e) {
   activePens.delete(e.pointerId);
-  const g = gesture;
+  const g = drinkHolds.get(e.pointerId) || gesture;
   if (!g || g.id !== e.pointerId) return;
-  move(e);
+  if(g.hold) drinkHolds.delete(e.pointerId);
+  else move(e);
   const target = g.drop??targetAt(e);
-  cancelGesture();
+  if(!g.hold) clearDrag();
   if (!$('panel').hidden) {
     if(g.source===target && !g.moved) uiAction(target);
     return;
@@ -599,7 +613,8 @@ function listen() {
   document.addEventListener('pointerup', up);
   document.addEventListener('pointercancel', e => {
     activePens.delete(e.pointerId);
-    if (gesture?.id === e.pointerId) cancelGesture();
+    drinkHolds.delete(e.pointerId);
+    if (gesture?.id === e.pointerId) clearDrag();
   });
   document.addEventListener('contextmenu', e => e.preventDefault());
   document.addEventListener('visibilitychange', () => { if (document.hidden) suspend(); });

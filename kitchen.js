@@ -192,15 +192,22 @@ function consume(id) {
     stationSetup();
   } else k[id.split('-')[0]][indexOfSlot(id)]=null;
 }
+// 按住接奶和搅拌独立计时，避免一键接满占用手指正在接的杯位。
+const drinkHolds = new Map();
+function holdingDrink(kind,outlet) {
+  for(const g of drinkHolds.values()) if(g.hold===kind && g.outlet===outlet) return true;
+  return false;
+}
+const holdingShake = () => holdingDrink('shake');
+function freeOutlet(preferred) {
+  return state.k.drink.findIndex((cup,i)=>!cup && (preferred==null||preferred===i) &&
+    !holdingDrink('milk',i));
+}
 function pressKitchen(g) {
   const k=state.k, id=g.source, i=indexOfSlot(id);
   if(powerOff()&&/^(drink|coffee|blender)/.test(id)) return message('还没来电');
   if(id==='drink-milk'||(id.startsWith('drink-outlet')&&!k.drink[i])) {
-    if(k.blender && k.blender.phase!=='ready') {
-      g.blocked='先完成奶昔';
-      return;
-    }
-    g.outlet=id==='drink-milk'?k.drink.indexOf(null):i;
+    g.outlet=freeOutlet(id==='drink-milk'?null:i);
     if(g.outlet<0) {
       g.blocked='请先取走接好的羊奶';
       return;
@@ -247,8 +254,7 @@ function useKitchen(g,target) {
   }
   if(tap && id==='nuomi-cook') return profile.cheats.infiniteCook?message('糯米正在自动下厨'):hireChef();
   if(tap && id==='drink-fill') {
-    if(k.blender&&k.blender.phase!=='ready') return message('先完成奶昔');
-    const empty=k.drink.indexOf(null);
+    const empty=freeOutlet();
     if(empty>=0) {
       sound('pour');
       k.drink[empty]={food:'milk',phase:'auto',end:state.now+menu.milk.time*effect.drink.speed};
@@ -306,6 +312,7 @@ function useKitchen(g,target) {
     k.fridge=ready('orange');
     return;
   }
+  if(isBlender(target) && item?.food==='milk' && item.phase==='auto') return message('先等羊奶接满');
   if(item?.phase!=='ready') return;
   if(id.startsWith('fryer-basket') && item.food==='fries') {
     if(!tap && target!=='topping-fries') return message('轻点炸篮或拖进薯条格');
@@ -320,7 +327,6 @@ function useKitchen(g,target) {
       return message('薯条格满啦');
     }
   } else if(isBlender(target) && item.food==='milk' && !k.blender) {
-    if(k.drink.some(d=>d?.phase==='auto')) return message('先等羊奶接满');
     if(effect.blender.auto) sound('blend');
     k.blender={food:'shake',phase:effect.blender.auto?'auto':'loaded',end:state.now+menu.shake.time*effect.drink.speed};
   } else if(target.startsWith('warmer-slot') && !itemAt(target)) {
@@ -382,11 +388,20 @@ function drawKitchen() {
   }
   if(openFood('milk')) {
     k.drink.forEach((item,i)=>{
-      if(item?.phase==='ready') paint(item,844+86*i,562);
-      else if(item) art+=tag(844+86*i,565,'接奶');
+      const x=844+86*i, full=item?.phase==='ready';
+      const pouring=item?.phase==='auto'||holdingDrink('milk',i);
+      // 杯底和接奶台共用出奶口的坐标原点，空杯和成品始终在同一位置。
+      art+=`<use href="#milk-glass" x="${x}" y="530" color="${full?'#fffbe7':'transparent'}" opacity="${full?1:.66}"/>`;
+      if(pouring) art+=`<path d="M${x} 543v30" stroke="#fffbe7" stroke-width="5"/>`;
+      if(full) {
+        const stars=rank('milk');
+        if(stars) art+=use('star',x-23,555,.28+stars*.06);
+        const temp=temperature(item);
+        art+=tag(x+25,575,tempLabel[temp],{hot:'#aa3622',warm:'#865013',cold:'#375575'}[temp],23);
+      } else if(item) art+=tag(x,569,'接奶');
     });
     if(openFood('shake')) {
-      const mixing=gesture?.hold==='shake'||k.blender?.phase==='auto';
+      const mixing=holdingShake()||k.blender?.phase==='auto';
       const phase=mixing?'mixing':k.blender?.phase||'empty';
       const cup=$('blenderArt');
       if(cup.dataset.phase!==phase) cup.dataset.phase=phase;
@@ -396,10 +411,10 @@ function drawKitchen() {
       }
     }
   }
-  if(gesture?.hold) {
-    const g=gesture, t=state.now-g.since;
+  for(const g of drinkHolds.values()) {
+    const t=state.now-g.since;
     const x=g.hold==='milk'?844+86*g.outlet:930;
-    const y=g.hold==='milk'?553:477;
+    const y=g.hold==='milk'?569:479;
     art+=tag(x,y,t>g.limit?'过头':t>=g.time?'松开':Math.round(t/g.time*100)+'%',t>=g.time&&t<=g.limit?'#276538':'#9a381c');
   }
   if(openFood('latte')) k.coffee.forEach((item,i)=>{
@@ -469,6 +484,7 @@ function kitchenHint(food) {
   if(dish==='orange') return ['点小冰箱取橘子水'];
   if(dish==='shake'&&k.blender?.phase==='auto') return ['等奶昔搅好','blender-cup'];
   if(dish==='shake'&&k.blender) return ['按住搅拌，变绿松手','blender'];
-  if(dish==='shake'&&k.drink.some(Boolean)) return ['把羊奶拖进搅拌杯','blender-cup'];
-  return ['按住出奶口，变绿松开','drink-outlet-0'];
+  if(dish==='shake'&&k.drink.some(cup=>cup?.phase==='ready')) return ['把羊奶拖进搅拌杯','blender-cup'];
+  const outlet=freeOutlet();
+  return outlet<0?['等羊奶接满']:['按住出奶口，变绿松开','drink-outlet-'+outlet];
 }
