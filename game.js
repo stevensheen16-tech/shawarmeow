@@ -47,6 +47,8 @@ function panel(title, text, label, testId) {
   $('basic').hidden=false;
   $('stars').textContent=$('score').textContent=$('links').innerHTML='';
   $('panel').dataset.testid=mode;
+  $('version').hidden=mode!=='ready'&&mode!=='paused';
+  $('version').textContent=mode==='ready'?'V'+GAME_VERSION:'版本 V'+GAME_VERSION;
   $('heading').textContent = title;
   $('message').textContent = text;
   $('action').textContent = label;

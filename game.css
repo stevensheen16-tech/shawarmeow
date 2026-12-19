@@ -145,3 +145,11 @@ button {background:linear-gradient(#ac4026,#982d23)}
 .outfit-preview svg {width:4em;height:3.8em}
 .outfit-preview span {color:#853619;font-size:.9em}
 .outfit-preview span:empty {display:none}
+
+.version {font-size:.68em;color:#794633;pointer-events:none}
+#panel[data-testid=ready] #basic {position:static}
+#panel[data-testid=ready] .version {
+  position:absolute;right:max(16px,env(safe-area-inset-right));bottom:max(14px,env(safe-area-inset-bottom));
+  color:#fff6df;background:#542e22dd;padding:.24em .7em;border-radius:1em
+}
+#panel[data-testid=paused] .version {display:block;margin-top:1em}

@@ -69,6 +69,12 @@
 
 这一天会比平常多开 30 秒，小费乘 1.5。保存后它会加入无尽营业的抽选。想指定到某一天，可以把上面的第 31 天示例里的 `'rain'` 换成 `'sunshine'`。还可以用 `wave:4` 让客人四位一批，或用 `snacks:true` 做零食专场。全新玩法需要给相应设备或点单规则增加处理代码。
 
+## 发布新版本
+
+游戏从 `version.js` 读取版本号。每次交付在项目根目录运行一次 `node tools/version.cjs next`，例如从 3.0 升到 3.1。大改版改用 `node tools/version.cjs major`，例如从 3.2 升到 4.0。两条命令都会同步更新 `index.html` 中的脚本和样式地址，包括 `version.js` 自身。
+
+仅同步地址时运行 `node tools/version.cjs`。提交前用 `node tools/version.cjs --check` 校验，在 `PROGRESS.md` 顶部写版本号和一句话摘要，提交说明以命令输出的版本号开头。浏览器中可用 `window.__game.version` 核对实际加载的版本。
+
 ## 怎样验证
 
 1. 刷新页面，在主界面的糯米身上 3 秒内连点 7 下。第一次打开会自动备份当时的存档。

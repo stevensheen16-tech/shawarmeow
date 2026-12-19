@@ -14,6 +14,22 @@ async function test() {
       window.requestAnimationFrame=callback=>callback.name==='frame'?0:request(callback);
     });
     await page.goto('http://127.0.0.1:3000/?seed=123');
+    const click=id=>page.getByTestId(id).click({timeout:3000});
+    const version=await page.evaluate(()=>window.__game.version);
+    assert.match(version,/^\d+\.\d+$/);
+    const urls=await page.evaluate(()=>[...document.scripts].map(s=>s.src).concat(document.querySelector('link[rel=stylesheet]').href));
+    for(const url of urls) assert.equal(new URL(url).search,'?v='+version);
+    const label=page.getByTestId('game-version');
+    assert.equal(await label.innerText(),'V'+version);
+    const box=await label.boundingBox();
+    assert.ok(box.x>1000&&box.y>730);
+    await click('settings');
+    assert.equal(await page.getByTestId('settings-version').innerText(),'版本 V'+version);
+    await click('close');
+    await click('start');
+    await click('pause');
+    assert.equal(await label.innerText(),'版本 V'+version);
+    await click('home');
     await page.evaluate(()=>{
       profile.upgrades.wrap=5;
       state.k.snacks['snack-fish']={left:4,held:2,end:0};
@@ -22,7 +38,6 @@ async function test() {
       save();
     });
     await page.reload();
-    const click=id=>page.getByTestId(id).click({timeout:3000});
     assert.deepEqual(await page.evaluate(()=>__game.devices.snacks['snack-fish']),{left:6});
     await click('shop');
     await click('shop-tab-dish');

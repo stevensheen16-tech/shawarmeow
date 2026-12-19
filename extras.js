@@ -91,7 +91,8 @@ function settings() {
     ${audioButton('sound')}
     ${button('pen-mode','手写笔模式 · '+(profile.pen?'开':'关'),profile.pen?'':'light')}
     <p>手写笔模式下，轻轻移动笔尖就能拖起食物。<br>两种模式都支持笔压。</p>
-    ${button('reset','重置存档','light')}</div>`);
+    ${button('reset','重置存档','light')}</div>
+    <small class="version" data-testid="settings-version">版本 V${GAME_VERSION}</small>`);
 }
 const books={customers:'顾客猫',cards:'盲盒猫',foods:'解锁过的菜'};
 let book,bookPage;
@@ -180,7 +181,7 @@ function exposeGame() {
   const debug={restoreBackup, setCheat:(name,on)=>Object.hasOwn(switches,name)&&cheat(name,on)};
   for(const id of ['addCoins','maxUpgrades','unlockAll','jumpToDay','disableAll',...Object.keys(switches)]) debug[id]=arg=>cheat(id,arg);
   debug.setDay=debug.jumpToDay;
-  const api={debug:Object.freeze(debug),get state(){return publicState();}};
+  const api={version:GAME_VERSION,debug:Object.freeze(debug),get state(){return publicState();}};
   for(const id of Object.keys(publicState())) Object.defineProperty(api,id,{enumerable:true,get:()=>publicState()[id]});
   Object.defineProperty(window,'__game',{value:Object.freeze(api)});
 }
