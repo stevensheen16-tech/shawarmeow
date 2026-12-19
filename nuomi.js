@@ -23,9 +23,13 @@ const belly=`<g transform="rotate(-22) scale(.8)">
  <use href="#nuomi-clothes" transform="translate(9 -43)"/>
  ${[[-29,4],[56,3],[-16,61],[48,67]].map(([x,y])=>`<g transform="translate(${x} ${y})"><ellipse rx="15" ry="20" fill="white"/><use href="#paw" transform="scale(.56)" color="#ffadc0"/></g>`).join('')}
 </g>`;
+function outfitName(slot) {
+  return styles[slot][profile.wear[slot]]||'无';
+}
 function dress(stars=0) {
-  draw('nuomi-hat',hats[profile.wear.hat]);
-  draw('nuomi-clothes',clothes[profile.wear.clothes]);
+  draw('nuomi-hat',hats[profile.wear.hat]||'');
+  draw('nuomi-clothes',clothes[profile.wear.clothes]||'');
+  draw('outfitLabel',tag(1102,126,outfitName('hat')+' · '+outfitName('clothes'),'#733c31',148));
   draw('nuomi-eyes',stars===1?'<path d="M-30 4l14 6m32 0 14-6" stroke-width="5"/><ellipse cx="29" cy="16" rx="4" ry="7" fill="#94ddff"/>':
     stars===3?'<path d="M-34 9q11-16 22 0M12 9q11-16 22 0" fill="none" stroke-width="5"/>':expression.eyes);
   draw('nuomi-mouth',stars===1?'<path d="M-8 31Q0 23 8 31" fill="none"/><ellipse cy="21" rx="5" ry="3" fill="pink"/>':

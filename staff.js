@@ -37,7 +37,9 @@ function chefStatus() {
   const remaining=Math.max(0,state.chefUntil-state.now);
   const usesLeft=Math.max(0,value('chef').times-state.uses);
   const active=infinite||(!level.rules.strike&&remaining>0);
-  return {unlocked,active,infinite,remaining,usesLeft,ready:unlocked&&!active&&!level.rules.strike&&usesLeft>0};
+  const progress=remaining/(state.chefDuration||value('chef').duration);
+  const ready=unlocked&&!active&&!level.rules.strike&&usesLeft>0;
+  return {unlocked,active,infinite,remaining,progress,usesLeft,ready,canCook:ready};
 }
 const staffX={apprentice:834,waiter:925,cashier:1016};
 function cooldowns() {
@@ -67,7 +69,10 @@ function staffStatusArt() {
     const label=chef.active?'糯米下厨中':chef.ready?'糯米可以下厨了':level.rules.strike?'今天休息':'今日已用完';
     const time=chef.infinite?'无限':(chef.active?Math.ceil(chef.remaining)+'秒 · ':'')+'余'+chef.usesLeft+'次';
     if($('chefTimer').textContent!==time) $('chefTimer').textContent=time;
-    art+=tag(1114,122,label,'#883d25',118);
+    art+=tag(1114,96,label,'#883d25',118);
+    if(chef.active&&!chef.infinite) art+=`<g data-testid="chef-progress">
+      <rect x="1075" y="351" width="78" height="5" rx="2.5" fill="#57241d" stroke="none"/>
+      <rect x="1075" y="351" width="${78*chef.progress}" height="5" rx="2.5" fill="#ffdf65" stroke="none"/></g>`;
   }
   return art;
 }
@@ -77,6 +82,7 @@ function hireChef() {
   if(state.chefUntil>state.now) return message('糯米下厨中');
   if(state.uses>=chef.times) return message('今天已经下厨啦');
   state.uses++;
+  state.chefDuration=chef.duration;
   state.chefUntil=state.now+chef.duration;
   message('糯米下厨中');
 }
@@ -101,7 +107,7 @@ function apprentice() {
   // 先处理炉上即将烧焦的食物，再按顾客耐心补货。
   for(const [name,group] of [['grill',k.grill],['fryer',k.fryer]]) {
     for(const [i,item] of group.entries()) {
-      if(!item || !types.includes(item.food)) continue;
+      if(!item || !types.includes(item.food) || (name==='fryer'&&effect.fryer.auto)) continue;
       const source=(name==='fryer'?'fryer-basket-':'grill-slot-')+i;
       if(gesture?.source===source) continue;
       if(item.phase==='flip') {
@@ -134,6 +140,18 @@ function apprentice() {
     }
   }
 }
+function serveSnacks() {
+  state.seats.forEach((s,i)=>{
+    if(!s?.order||s.leaving||s.bill||state.now<Math.max(s.reveal,s.intro||0)+effect.snack.serveDelay) return;
+    s.order.forEach((food,j)=>{
+      const item=menu[dishOf(food)];
+      if(item.kind!=='snack'||s.done.includes(j)) return;
+      const source=item.source||'snack-'+food.replace(':','-');
+      if(gesture?.source===source||!itemAt(source)) return;
+      if(deliver(i,food,'stable')) consume(source);
+    });
+  });
+}
 function serveDrink() {
   const k=state.k;
   const sources=['drink-outlet-0','drink-outlet-1','blender','fridge','coffee-cup-0','coffee-cup-1',...k.warmer.map((_,i)=>'warmer-slot-'+i)];
@@ -165,6 +183,7 @@ function takeCoins() {
 }
 const staffActions={apprentice,waiter:serveDrink,cashier:takeCoins};
 function assist() {
+  if(effect.snack.serve) serveSnacks();
   for(const [id,act] of Object.entries(staffActions)) {
     if(!rank(id)||!available(id)||state.nextHelp[id]>state.now) continue;
     const text=act();

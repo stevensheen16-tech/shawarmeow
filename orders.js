@@ -104,7 +104,7 @@ function planDay(day) {
     const order=[];
     const preferWrap=['regular','catnip','picky','giant','critic'].includes(style)||rules.wraps;
     const flexible=!['baby','sweet','thirsty','rich'].includes(style);
-    if(!rules.snacks && (preferWrap||(!i&&day===1)||flexible&&(count>pool.length||random()<orderRates.wrap*(rank('wrap')===5?masteryWeight:1))))
+    if(!rules.snacks && (preferWrap||(!i&&day===1)||flexible&&(count>pool.length||random()<orderRates.wrap*(rank('wrap')>=5?masteryWeight:1))))
       order.push(wrap(style));
 
     // 先从没点过的菜里选。只有可选种类不够时才补第二份。
@@ -112,13 +112,18 @@ function planDay(day) {
     while(order.length<count) {
       let choices=pool.filter(id=>!used.has(id));
       if(!choices.length) {
-        choices=pool.filter(id=>order.filter(f=>dishOf(f)===id).length<2);
+        choices=pool.filter(id=>order.filter(f=>dishOf(f)===id).length<2 &&
+          (menu[id].kind!=='snack'||menu[id].variants));
         repeats--;
       }
+      if(!choices.length) break;
       const hot=choices.filter(id=>id==='milk'||id==='latte');
       const food=weighted(rules.hotDrinks&&hot.length&&random()<orderRates.rainDrink?hot:choices);
+      if(used.has(food)&&menu[food].variants) {
+        const colors=Object.keys(menu[food].variants).filter(v=>!order.includes(food+':'+v));
+        order.push(food+':'+pick(colors));
+      } else order.push(dish(food));
       used.add(food);
-      order.push(dish(food));
     }
     level.arrivals.push({at,cat,order});
   }
@@ -135,6 +140,7 @@ function orderSizes(fixed,random,repeatBudget) {
   const ceiling=fixed.map(id=>{
     const style=customers[id]?.style;
     if(style==='baby') return 1;
+    if(style==='sweet'&&day<menu.shake.day) return 1;
     if(style==='regular'||style==='thirsty') return 2;
     if(style==='rich') return 3;
     return maxItems;

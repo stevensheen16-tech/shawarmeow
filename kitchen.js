@@ -28,18 +28,25 @@ function temperature(item) {
   if (!item || item.phase !== 'ready') return null;
   const m = menu[dishOf(item.food)];
   if (m.stable || m.kind === 'snack') return 'stable';
-  const age = (state.now - item.at - (['milk','latte'].includes(item.food)?value('heater'):0))/effect.warmer.duration;
+  const bonus=item===state.k.bag?effect.bag.hotBonus:['milk','latte'].includes(item.food)?value('heater'):0;
+  const age=(state.now-item.at-bonus)/effect.warmer.duration;
   return age >= recipes.cool ? 'cold' : age >= recipes.warm ? 'warm' : 'hot';
+}
+function dishBadge(id,size) {
+  const n=rank(menu[id]?.upgrade||id);
+  if(!n) return '';
+  const ring=n>=5?`<circle r="46" fill="none" stroke="#ffb628" stroke-width="${n-1}"/>`:'';
+  const badge=n>=8?`<circle r="51" stroke="#ffdc6d" stroke-width="2" fill="none"/>
+    <g transform="translate(32 -32)"><circle r="20" fill="#fff6b2" stroke="#ef9a22"/>
+    <path d="M-15-8L-6-2L0-13L6-2L15-8L11 9H-11Z" fill="url(#gold)" stroke="#8b471f" stroke-width="2.5"/></g>`
+    :use('star',32,-32,.65+n*.13);
+  return `<g transform="scale(${(id==='skewer'?Math.min(size,44):size)/100} ${size/100})">${ring}${badge}</g>`;
 }
 function icon(food, x=0, y=0, size=45) {
   const [id,v] = food.split(':');
   const scale = {skewer:128,shake:88,wrap:90,fries:76,prawn:85,tuna:55,chicken:55,cheese:48,dried:22,powder:36,double:44,gummy:46};
   const art = use(id === 'double' ? 'doubleFish' : menu[id].icon, id==='powder'?11:0, id==='powder'?17:0);
-  const n=rank(menu[id]?.upgrade||id);
-  // 烤串是细长图案，金边随烤架格宽缩窄。
-  const width=id==='skewer'?Math.min(size,44):size;
-  const deco=n?`<ellipse rx="${width*.46}" ry="${size*.46}" fill="none" stroke="#ffc040" stroke-width="${n*.6}"/>${use('star',width*.32,-size*.33,.28+n*.06)}`:'';
-  return `<g transform="translate(${x} ${y})">${deco}</g><g transform="translate(${x} ${y}) scale(${size/(scale[id]||73)})" color="${id==='milk'?'#fff9df':menu[id]?.variants?.[v]||'#ff779a'}">${art}</g>`;
+  return `<g transform="translate(${x} ${y})"><g transform="scale(${size/(scale[id]||73)})" color="${id==='milk'?'#fff9df':menu[id]?.variants?.[v]||'#ff779a'}">${art}</g>${dishBadge(id,size)}</g>`;
 }
 function tag(x,y,text,color='#743721',w=48) {
   return `<g transform="translate(${x} ${y})"><rect x="${-w/2}" y="-11" width="${w}" height="22" rx="10" stroke="none" fill="${color}"/><text y="5" style="font-size:14px;fill:white">${text}</text></g>`;
@@ -146,8 +153,23 @@ function tickKitchen() {
       sound('ready');
     }
   }
+  if(effect.fryer.auto) {
+    k.fryer.forEach((item,i)=>{
+      if(item?.phase!=='ready'||gesture?.source==='fryer-basket-'+i) return;
+      const fries=item.food==='fries', slot=k.warmer.indexOf(null);
+      if(fries?k.fries.length>=units.bin:slot<0) {
+        if(!item.warned) message(fries?'薯条格满啦':'保温台满了');
+        item.warned=true;
+        return;
+      }
+      useKitchen({source:'fryer-basket-'+i},fries?'topping-fries':'warmer-slot-'+slot);
+    });
+  }
   for(const stock of Object.values(k.snacks)) {
-    if(!stock.left && !stock.held && (effect.snack.auto||now>=stock.end)) stock.left=snackStock.capacity;
+    if(stock.end<=now) {
+      stock.left=effect.snack.capacity;
+      delete stock.end;
+    }
   }
   if(k.blender?.phase==='auto'&&now>=k.blender.end) {
     k.blender=ready('shake');
@@ -170,19 +192,16 @@ function itemAt(id) {
   if(id==='topping-fries') return k.fries[0];
   if(isBlender(id)) return k.blender;
   if(id==='fridge') return k.fridge;
-  if(snackMap[id]) return k.snacks[id]?.left===0&&!k.snacks[id].held?null:ready(snackMap[id]);
+  if(snackMap[id]) return k.snacks[id]?.left===0?null:ready(snackMap[id]);
   return k[id.split('-')[0]]?.[i];
 }
 function consume(id) {
   const k=state.k;
   if(snackMap[id]) {
-    const stock=k.snacks[id] ||= {left:snackStock.capacity,held:0};
-    if(!stock.held) {
-      stock.held=effect.snack.batch;
-      stock.left--;
-    }
-    stock.held--;
-    if(!stock.left&&!stock.held) stock.end=state.now+snackStock.refill;
+    const stock=k.snacks[id] ||= {left:effect.snack.capacity};
+    stock.left--;
+    // 升级后提前订货，等待补货期间仍能取走最后一份。
+    if(stock.left<=(effect.snack.auto?1:0)) stock.end??=state.now+effect.snack.refill;
   } else if(id==='wrap-bag') k.bag=null;
   else if(id==='topping-fries') k.fries.shift();
   else if(isBlender(id)) k.blender=null;
@@ -335,15 +354,6 @@ function useKitchen(g,target) {
     const dest=indexOfSlot(target);
     const seat=state.seats[dest]?.reserved??dest;
     if(!deliver(seat,item.food,temperature(item))) return;
-    if(snackMap[id]) {
-      consume(id);
-      const s=state.seats[seat];
-      while(k.snacks[id].held && s.order.some((v,j)=>v===item.food&&!s.done.includes(j))) {
-        if(!deliver(seat,item.food,'stable')) break;
-        consume(id);
-      }
-      return;
-    }
   } else return;
   consume(id);
 }
@@ -439,7 +449,7 @@ function drawKitchen() {
   }
   for(const [key,stock] of Object.entries(k.snacks)) {
     const [x,y,w,h]=areas[key];
-    art+=tag(x+w/2,y+h-5,stock.held?'余 '+stock.held:stock.left?'×'+stock.left:'补货');
+    art+=tag(x+w/2,y+h-5,stock.left?'×'+stock.left:'补货');
   }
   draw('cooking',art);
 }
@@ -450,7 +460,7 @@ function drawBoards() {
     const split=units.board>1;
     const x=split?(i?58:-58):0;
     let art=split?'<rect x="-51" y="-68" width="102" height="136" rx="14" fill="#ffd08a" stroke="#b56c3d" stroke-width="2" stroke-dasharray="6 5"/><use href="#paw" color="#b16f3e"/>':'';
-    if(b?.rolled) art=use('wrap',0,0,1.4);
+    if(b?.rolled) art=use('wrap',0,0,1.4)+dishBadge('wrap',88);
     else if(b) {
       art=use('flatbread',0,0,split?1.06:1.32);
       if(b.fish) art+=use('slices',0,0,1.18);
@@ -464,7 +474,7 @@ function drawBoards() {
     return `<g transform="translate(${x} 0)">${art}</g>`;
   }).join('');
   draw('tortilla',content);
-  draw('packed',k.bag?use('wrap',0,-4,1.08)+icon(k.bag.food.split(':')[1],14,44,34):'');
+  draw('packed',k.bag?use('wrap',0,-4,1.08)+dishBadge('wrap',68)+tag(-14,62,tempLabel[temperature(k.bag)],'#743721',28)+icon(k.bag.food.split(':')[1],14,44,34):'');
 }
 function kitchenHint(food) {
   const dish=dishOf(food);

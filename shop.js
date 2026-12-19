@@ -15,8 +15,12 @@ function configureGear() {
   for(const id of Object.keys(units)) units[id]=effect[id==='bin'?'fryer':id==='board'?'bread':id][id];
 }
 function retrofit() {
+  const oldCapacity=effect.snack.capacity;
   planDay(state.day);
   const k=state.k;
+  for(const stock of Object.values(k.snacks)) {
+    if(!stock.end) stock.left+=effect.snack.capacity-oldCapacity;
+  }
   for(const [key,size] of Object.entries({boards:units.board,grill:units.grill,fryer:units.fryer,
     drink:units.drink,coffee:units.coffee,warmer:units.warmer})) {
     while(k[key].length<size) k[key].push(null);
@@ -29,9 +33,18 @@ function retrofit() {
 function detail(id) {
   const u=upgrades[id],current=rank(id),n=current+1;
   if(u.slot) return current?'可随时换搭':u.desc;
+  if(id==='bag'||id==='snack') {
+    const summary=lv=>{
+      const v=u.effect(lv);
+      const mark=lv>=u.max?u.marks[u.max]:lv>=5?u.marks[5]:'';
+      const stats=id==='bag'?'保热 +'+v.hotBonus+'秒':v.capacity+'份 / '+v.refill+'秒';
+      return mark?stats+' '+mark:stats;
+    };
+    return summary(current)+(current>=u.max?'':' → '+summary(n));
+  }
   if(current>=u.max && id==='grill') return '自动翻面 · 永不变焦';
   if(current>=u.max && id==='coffee') return '免拉花 · 双杯同时做';
-  if(current>=u.max) return id==='knife'?`自动削鱼 · 每 ${value(id).autoInterval} 秒一份`:'已经满级';
+  if(current>=u.max) return id==='knife'?`自动削鱼 · 每 ${value(id).autoInterval} 秒一份`:u.marks?.[u.max]||'已经满级';
   const a=u.effect(current),b=u.effect(n);
   const change=(get,unit='')=>`${get(a)} → ${get(b)}${unit?' '+unit:''}`;
   const percent=x=>Math.round((x-1)*1000)/10+'%';
@@ -40,7 +53,7 @@ function detail(id) {
   const wait=()=>current?`间隔 ${seconds('wait')}（越短越快）`:`未上岗 → 每 ${b.wait.toFixed(1)} 秒一次`;
   const mark=u.marks?.[n];
   const bonus=mark?' · '+mark:'';
-  if(u.tab==='dish') return '售价加成 '+change(percent)+(n===5?' · 金边，更受欢迎':'');
+  if(u.tab==='dish') return '售价加成 '+change(percent)+(n>=5?' · '+(mark||u.marks[5]):'');
   switch(id) {
     case 'fish': return `烤好 ${seconds('roast')}（更快）<br>鱼柱 ${change(v=>v.capacity,'份')}`+
       (a.trayCapacity!==b.trayCapacity?`，托盘 ${change(v=>v.trayCapacity,'份')}`:bonus);
@@ -54,7 +67,6 @@ function detail(id) {
     case 'drink': return '接奶与搅拌 '+faster()+bonus;
     case 'coffee': return '出咖啡 '+change(v=>(menu.latte.time*v.speed).toFixed(1),'秒')+'（更快）'+bonus;
     case 'blender': return b.auto?'手动 → 自动搅拌（不用再按住）':'顺滑容错 '+seconds('window')+'（越长越好做）';
-    case 'snack': return '每次抓取 '+change(v=>v.batch,'份')+'（拿得更多）'+bonus;
     case 'warmer': return b.duration===Infinity?`保热 ${Math.round(recipes.warm*a.duration)} 秒 → 永久保温`:
       '保热 '+change(v=>Math.round(recipes.warm*v.duration),'秒')+'（更久）'+bonus;
     case 'seats': return '耐心加成 '+change(v=>percent(v.patience))+(n===5?' · 多一个座位':'（等得更久）');
@@ -86,12 +98,12 @@ function openPanel(type,title,html) {
 }
 let tab='equipment', pageNo=0;
 const shopIcons={
-  fish:'spindle',knife:'slices',bread:'flatbread',fryer:'fries',grill:'skewer',drink:'milk',coffee:'latte',blender:'shake',snack:'cookies',warmer:'warmerIcon',
+  fish:'spindle',knife:'slices',bread:'flatbread',bag:'paperBag',fryer:'fries',grill:'skewer',drink:'milk',coffee:'latte',blender:'shake',snack:'cookies',warmer:'warmerIcon',
   apprentice:'ginger',cashier:'tabbyCat',waiter:'cow',chef:'nuomi',
   seats:'catTree',sign:'litSign',music:'musicBox',bell:'fishChime',heater:'radiator',time:'shopClock',
   cream:'cakeShop',midnight:'nightBowl',sakura:'cherryBlossom',snow:'snowCabin',beach:'beachStand'
 };
-function shop(category=tab,page=pageNo) {
+function shop(category=tab,page=pageNo,feedback='') {
   tab=category;
   pageNo=page;
   const keys=Object.keys(upgrades).filter(available);
@@ -107,9 +119,13 @@ function shop(category=tab,page=pageNo) {
       <div><b>${id===best?'<span class="recommend">推荐</span>':''}${u.name} ${u.slot?'':n+'/'+u.max}</b><small>${detail(id)}</small></div>
       ${button('shop-upgrade-'+id,label,'buy',owned?!u.slot||on:!canBuy(cost))}</div>`;
   }).join('');
+  const preview=tab==='outfit'?`<div class="outfit-preview" data-testid="outfit-preview">
+    ${illustration(use('nuomi'),'-98 -96 196 184')}
+    <b>帽子：${outfitName('hat')}　衣服：${outfitName('clothes')}</b>
+    <span role="status">${feedback}</span></div>`:'';
   openPanel('shop','升级商店',`<div class="summary">${level.rules.name?level.rules.name+' · '+level.rules.note+'　':''}金币 ${profile.coins}　${best?'推荐 · '+upgrades[best].name+'（'+tabs[upgrades[best].tab]+'）':'全部满级'}</div>
     <nav>${Object.entries(tabs).map(([id,name])=>button('shop-tab-'+id,name,id===tab?'':'light')).join('')}</nav>
-    <div class="grid">${cards||'<p>第 8 天起可以招募帮手。</p>'}</div>${pager(page,Math.ceil(ids.length/6))}
+    ${preview}<div class="grid">${cards||'<p>第 8 天起可以招募帮手。</p>'}</div>${pager(page,Math.ceil(ids.length/6))}
     ${button('next-day',`${state.time?'继续':'开始'}第 ${state.day} 天`)}`);
 }
 function canBuy(cost) { return profile.cheats.infiniteCoins||profile.coins>=cost; }
@@ -126,7 +142,7 @@ function buy(id) {
   if(u.slot) profile.wear[u.slot]=id;
   retrofit();
   save();
-  shop();
+  shop(tab,pageNo,u.tab==='outfit'?'糯米换上了 '+u.name:'');
 }
 function home() {
   if(state.result) return showResult();

@@ -14,6 +14,14 @@ function initialProfile() {
 }
 // 旧存档若已关音效，首次升级也保持安静。
 function readProfile(saved) {
+  for(const stock of Object.values(saved.day?.k?.snacks||{})) {
+    // 旧版已抓出的余量归回罐内，清除上一轮补货留下的时间戳。
+    if('held' in stock) {
+      stock.left+=stock.held;
+      delete stock.held;
+      if(stock.left) delete stock.end;
+    }
+  }
   return {...initialProfile(),...saved,music:saved.music??saved.sound??true};
 }
 let profile=initialProfile();
@@ -59,6 +67,7 @@ function resume() {
   scene.classList.remove('paused');
   lastTime = performance.now();
   arrivals();
+  automateBoards();
   render();
   save();
 }
@@ -189,7 +198,7 @@ function deliver(i,food,temp='hot') {
   const patience=Math.min(1,(s.deadline-state.time)/patienceOf(s.cat));
   const bonus=Math.min(level.rules.limit||economy.comboLimit,1+Math.max(0,state.combo-economy.comboFrom+1)*economy.comboStep);
   const cat=customers[s.cat];
-  const luxury=cat.style==='rich'&&s.order.some(v=>rank(dishOf(v))===5);
+  const luxury=cat.style==='rich'&&s.order.some(v=>rank(dishOf(v))>=5);
   const factor=(s.roll?economy.powderBonus:1)*(s.warm?economy.warmFactor:1)*(cat.tip||1)
     *(luxury?economy.maxDishBonus:1)*(level.rules.tips||1)*(value('music')+level.signTip);
   s.bill={price, tip:!s.cold && patience>=.5?Math.ceil(price*patience*economy.tipRate*bonus*factor):0};
@@ -232,7 +241,14 @@ function update(seconds) {
       state.missed++;
     }
   });
-  if(!closing) assist();
+  if(!closing) {
+    automateBoards();
+    assist();
+    if(state.chefUntil && state.now>=state.chefUntil) {
+      state.chefUntil=0;
+      message('糯米下厨结束');
+    }
+  }
   else if(rank('cashier')&&available('cashier')) state.seats.forEach((s,i)=>{
     if(s?.payment) { s.payment.tip+=value('cashier').bonus; collect(i); }
   });
@@ -270,6 +286,25 @@ function slice(pressure) {
   state.shaved=Math.min(count+1,state.shaved+amount);
   if(trayCount()>count && --state.portions===0) state.roastAt=state.now+equipment.fish.roast;
 }
+function layBread(index) {
+  state.k.boards[index]={fish:0,extra:[]};
+  if(!--state.bread) state.breadAt=state.now+equipment.bread.refill;
+}
+function packBoard(index) {
+  const k=state.k, roll=k.boards[index];
+  if(!roll?.rolled) return message('先点饼皮卷起');
+  if(k.bag) return message('纸袋满了');
+  sound('wrap');
+  k.bag=ready(['wrap',roll.sauce,...roll.extra,...(roll.fish===2?['double']:[])].join(':'),roll.at);
+  k.boards[index]=null;
+}
+function automateBoards() {
+  const k=state.k;
+  k.boards.forEach((board,i)=>{
+    if(effect.bag.auto && board?.rolled && !k.bag) packBoard(i);
+    if(effect.bread.auto && !k.boards[i] && state.bread) layBread(i);
+  });
+}
 function perform(g,target) {
   const {source,moved}=g;
   const k=state.k, onBoard=target.startsWith('wrap-board');
@@ -278,8 +313,7 @@ function perform(g,target) {
   if(source==='nuomi'&&target===source) return pet();
   if(source==='flatbread' && onBoard && !b && state.bread) {
     sound('place');
-    k.boards[index]={fish:0,extra:[]};
-    if(!--state.bread) state.breadAt=state.now+equipment.bread.refill;
+    layBread(index);
   } else if(source==='salmon-tray'&&onBoard&&b&&!b.rolled&&b.fish<(level.day>=recipes.doubleDay?2:1)&&state.shaved>=1) {
     sound('place');
     b.fish++;
@@ -296,17 +330,17 @@ function perform(g,target) {
       b.extra.push(id);
     }
   } else if(source===target&&onBoard&&!moved&&b?.sauce) {
-    sound('wrap');
+    if(b.rolled && effect.bag.tap) return packBoard(index);
     b.rolled=!b.rolled;
-  } else if(source.startsWith('wrap-board')&&target==='wrap-bag'&&!k.bag) {
-    const roll=k.boards[boardIndex(source)];
-    if(!roll?.rolled) return message('先点饼皮卷起');
+    if(b.rolled && effect.bag.auto && !k.bag) return packBoard(index);
     sound('wrap');
-    k.bag=ready(['wrap',roll.sauce,...roll.extra,...(roll.fish===2?['double']:[])].join(':'));
-    k.boards[boardIndex(source)]=null;
-  } else if(source==='wrap-bag'&&k.bag&&onBoard&&!b) {
+  } else if(source.startsWith('wrap-board')&&target==='wrap-bag') {
+    packBoard(boardIndex(source));
+  } else if(source==='wrap-bag'&&k.bag&&onBoard&&(!b||effect.bread.auto&&!b.fish)) {
+    // 自动铺的空饼皮退回架上，已有配料的砧板不能覆盖。
+    if(b) state.bread=Math.min(equipment.bread.capacity,state.bread+1);
     const [,sauce,...extra]=k.bag.food.split(':');
-    k.boards[index]={fish:extra.includes('double')?2:1,sauce,extra:extra.filter(x=>x!=='double')};
+    k.boards[index]={at:k.bag.at,fish:extra.includes('double')?2:1,sauce,extra:extra.filter(x=>x!=='double')};
     k.bag=null;
   } else useKitchen(g,target);
 }
@@ -327,10 +361,8 @@ function orderSymbol(food,x,size) {
   const box=orderBounds.get(symbol);
   const scale=size/(Math.max(box.width,box.height)+5);
   const color=menu[id]?.variants?.[variant]||'#fff5de';
-  const n=rank(menu[id]?.upgrade||id);
-  const gold=n?`<circle r="${size*.46}" fill="none" stroke="#ffb830" stroke-width="${.8+n*.35}"/>${use('star',size*.33,-size*.33,size*.014)}`:'';
-  return `<g data-food="${food}" transform="translate(${x} 0)" color="${color}">${gold}
-    <g transform="scale(${scale}) translate(${-box.x-box.width/2} ${-box.y-box.height/2})">${use(symbol)}</g></g>`;
+  return `<g data-food="${food}" transform="translate(${x} 0)" color="${color}">
+    <g transform="scale(${scale}) translate(${-box.x-box.width/2} ${-box.y-box.height/2})">${use(symbol)}</g>${dishBadge(id,size)}</g>`;
 }
 function orderIcons(s) {
   const wrapIndex=s.order.findIndex(food=>dishOf(food)==='wrap');
@@ -426,9 +458,10 @@ function guide() {
   if(waitingWrap>=0) return ['把保温台的卷拖给'+customers[s.cat].name,'warmer-slot-'+waitingWrap];
   if(k.bag) return [match(k.bag.food)===match(food)?'把纸袋拖给'+customers[s.cat].name:'拖回砧板修改或暂存保温台','wrap-bag'];
   const [,sauce,...parts]=clean(food).split(':');
-  const board=k.boards[0]||k.boards[1];
+  const board=k.boards.find(b=>b?.rolled)||k.boards.find(b=>b?.fish)||k.boards.find(Boolean);
+  const boardId=units.board===1?'wrap-board':board===k.boards[0]?'wrap-board-left':'wrap-board-right';
   if(!board) return state.bread?['把饼皮拖到砧板上','flatbread']:['饼皮补货中…'];
-  if(board.rolled) return ['把卷好的饼拖进纸袋','wrap-bag'];
+  if(board.rolled) return effect.bag.tap?['再点一下卷饼装袋',boardId]:['把卷好的饼拖进纸袋','wrap-bag'];
   if(!board.fish || (parts.includes('double')&&board.fish<2)) {
     if(state.shaved>=1) return ['把盘里的鱼肉拖到饼皮上','salmon-tray'];
     if(state.portions && equipment.knife.autoInterval) return ['自动削鱼中，也可以手动划','fish-spit'];
@@ -438,7 +471,7 @@ function guide() {
   const missing=parts.find(p=>p!=='double'&&!board.extra.includes(p));
   if(missing==='fries'&&!k.fries.length) return kitchenHint('fries');
   if(missing) return ['把'+menu[missing].name+'拖到饼上','topping-'+missing];
-  return ['点一下饼，把它卷起来',units.board===2?(k.boards[0]?'wrap-board-left':'wrap-board-right'):'wrap-board'];
+  return ['点一下饼，把它卷起来',boardId];
 }
 function draw(id, html) {
   const node = $(id);
@@ -597,7 +630,10 @@ function up(e) {
   if(g.cut) return;
   notice = null;
   if (target.startsWith('counter-coins-') && target === g.source) collect(Number(target.slice(14)));
-  else if (mode === 'playing') perform(g,target);
+  else if (mode === 'playing') {
+    perform(g,target);
+    if(mode==='playing') automateBoards();
+  }
   render();
   save();
 }

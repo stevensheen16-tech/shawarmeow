@@ -135,3 +135,13 @@ input {width:7em;text-align:center;border:2px solid #b6734d;border-radius:1em;us
 #window .summary {font-size:.89em}
 button {background:linear-gradient(#ac4026,#982d23)}
 
+
+#panel[data-testid=shop] #window {padding:.8em 1.35em}
+#panel[data-testid=shop] nav,#panel[data-testid=shop] .grid {margin:max(10px,.55em) 0;gap:max(10px,.62em)}
+#panel[data-testid=shop] button {min-width:max(48px,5em);min-height:max(48px,2.75em)}
+#panel[data-testid=shop] .product {min-height:4.75em;padding:.45em}
+.outfit-preview {display:flex;align-items:center;justify-content:center;gap:1em;border-radius:1em;
+  background:linear-gradient(105deg,#ffe6bd,#fffaf1,#ffe6bd);border:2px solid white;font-size:.92em}
+.outfit-preview svg {width:4em;height:3.8em}
+.outfit-preview span {color:#853619;font-size:.9em}
+.outfit-preview span:empty {display:none}

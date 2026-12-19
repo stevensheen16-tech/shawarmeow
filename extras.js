@@ -162,6 +162,7 @@ function publicState() {
   const devices={
     fish:{portions:state.portions,shaved:state.shaved,trayCount:trayCount(),trayCapacity:equipment.fish.trayCapacity,roastAt:state.roastAt,capacity:equipment.fish.capacity},
     knife:{...equipment.knife},bread:{remaining:state.bread,refillAt:state.breadAt},boards:k.boards,bag:describe(k.bag),
+    bagEffect:{level:rank('bag'),...effect.bag},snackEffect:{...effect.snack},
     fryer:slots('fryer',openFood('fries')),grill:slots('grill',openFood('skewer')),warmer:slots('warmer',openFood('fries')),
     drink:slots('drink',openFood('milk')),blender:describe(k.blender),coffee:slots('coffee',openFood('latte')),
     fridge:describe(k.fridge),fries:k.fries.map(describe),snacks:k.snacks,selected:k.selected,
