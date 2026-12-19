@@ -163,6 +163,16 @@ async function test() {
     for(const [width,height] of [[1180,820],[1133,744],[1366,1024],[1024,768]]) {
       await page.setViewportSize({width,height});
       await page.evaluate(()=>{
+        profile.wear.hat='bunny';
+        profile.wear.clothes='cape';
+        dress();
+        const outfit=document.querySelector('[data-testid="nuomi-outfit"]');
+        const bg=outfit.querySelector('rect').getBoundingClientRect();
+        const text=outfit.querySelector('text').getBoundingClientRect();
+        // 缩放后字体行框的上下边缘允许不足 1px 的取整误差。
+        if(outfit.textContent!=='兔耳发箍 · 小斗篷'||scene.getBoundingClientRect().right-bg.right<8||
+           text.left<bg.left||text.right>bg.right||text.top<bg.top-1||text.bottom>bg.bottom+1)
+          throw Error('装扮标签超出边界 '+innerWidth);
         function check(rects,name) {
           const bounds=scene.getBoundingClientRect(),scale=bounds.width/1180;
           for(const [i,r] of rects.entries()) {

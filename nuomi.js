@@ -29,7 +29,7 @@ function outfitName(slot) {
 function dress(stars=0) {
   draw('nuomi-hat',hats[profile.wear.hat]||'');
   draw('nuomi-clothes',clothes[profile.wear.clothes]||'');
-  draw('outfitLabel',tag(1102,126,outfitName('hat')+' · '+outfitName('clothes'),'#733c31',148));
+  draw('outfitLabel',tag(1090,126,outfitName('hat')+' · '+outfitName('clothes'),'#733c31',148));
   draw('nuomi-eyes',stars===1?'<path d="M-30 4l14 6m32 0 14-6" stroke-width="5"/><ellipse cx="29" cy="16" rx="4" ry="7" fill="#94ddff"/>':
     stars===3?'<path d="M-34 9q11-16 22 0M12 9q11-16 22 0" fill="none" stroke-width="5"/>':expression.eyes);
   draw('nuomi-mouth',stars===1?'<path d="M-8 31Q0 23 8 31" fill="none"/><ellipse cy="21" rx="5" ry="3" fill="pink"/>':
